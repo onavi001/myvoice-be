@@ -12,11 +12,10 @@ export async function loginUser(
   email: string,
   password: string
 ): Promise<ServiceResult<{ token: string; user: unknown }>> {
+  // Mismo mensaje si el correo no existe o la contraseña no coincide: no revela qué correos están registrados.
   const user = await User.findOne({ email });
-  if (!user) return { ok: false, status: 401, message: 'Usuario no encontrado' };
-
-  const isMatch = await bcrypt.compare(password, user.password);
-  if (!isMatch) return { ok: false, status: 401, message: 'Credenciales inválidas' };
+  const isMatch = user ? await bcrypt.compare(password, user.password) : false;
+  if (!user || !isMatch) return { ok: false, status: 401, message: 'Correo o contraseña incorrectos' };
 
   const token = signSessionToken(user);
   const safeUser = user.toObject();

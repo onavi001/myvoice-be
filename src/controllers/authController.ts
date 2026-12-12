@@ -1,9 +1,12 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { forgotPasswordSchema, loginSchema, resetPasswordSchema } from '../validators/authValidators';
 import { issueResetPassword, loginUser, updatePasswordWithResetToken, verifyAuthToken } from '../services/authService';
 
 export const login = async (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, 'Correo y contraseña son requeridos');
+  const { email, password } = parsed.data;
   try {
     const result = await loginUser(email, password);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -26,8 +29,9 @@ export const verifyToken = async (req: Request, res: Response) => {
 };
 
 export const forgotPassword = async (req: Request, res: Response) => {
-  const { email } = req.body;
-  if (!email) return sendError(res, 400, 'Correo electrónico requerido');
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, 'Correo electrónico requerido');
+  const { email } = parsed.data;
   try {
     await issueResetPassword(email);
     return sendSuccess(res, 200, 'Si el correo existe, recibirás un enlace para restablecer tu contraseña');
@@ -37,8 +41,9 @@ export const forgotPassword = async (req: Request, res: Response) => {
 };
 
 export const resetPassword = async (req: Request, res: Response) => {
-  const { token, password } = req.body;
-  if (!token || !password) return sendError(res, 400, 'Token y contraseña son requeridos');
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, 'Token y contraseña son requeridos');
+  const { token, password } = parsed.data;
   try {
     const result = await updatePasswordWithResetToken(token, password);
     if (!result.ok) return sendError(res, result.status, result.message);

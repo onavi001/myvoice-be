@@ -21,6 +21,12 @@ const exerciseInputSchema = z.object({
 export const addExerciseSchema = exerciseInputSchema.omit({ _id: true }).extend({ name: z.string().min(1) });
 export type AddExerciseInput = z.infer<typeof addExerciseSchema>;
 
+/**
+ * PUT /api/exercises/:id: la app manda el ejercicio completo (con _id, __v y videos poblados).
+ * Se aceptan solo los campos editables; el resto se descarta.
+ */
+export const updateExerciseSchema = exerciseInputSchema.omit({ _id: true }).partial();
+
 const dayInputSchema = z.object({
   _id: z.string().optional(),
   dayName: z.string().min(1),

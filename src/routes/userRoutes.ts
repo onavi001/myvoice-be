@@ -40,6 +40,8 @@ const router = Router();
  *               password:
  *                 type: string
  *     responses:
+ *       400:
+ *         description: Faltan nombre, correo o contraseña, o no son texto
  *       201:
  *         description: Usuario creado
  *         content:

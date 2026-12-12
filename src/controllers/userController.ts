@@ -2,6 +2,7 @@ import User from '../models/Users';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { signUpSchema } from '../validators/authValidators';
 
 // Obtener todos los usuarios (solo admin)
 export const getUsers = async (req: Request, res: Response) => {
@@ -15,7 +16,9 @@ export const getUsers = async (req: Request, res: Response) => {
 
 // Registro de usuario
 export const createUser = async (req: Request, res: Response) => {
-  const { username, email, password } = req.body;
+  const parsed = signUpSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, 'Nombre, correo y contraseña son requeridos', parsed.error.issues);
+  const { username, email, password } = parsed.data;
   try {
     const existingUser = await User.findOne({ email });
     if (existingUser) {

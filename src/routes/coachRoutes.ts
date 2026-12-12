@@ -33,7 +33,14 @@ import { requireAuth } from '../middleware/auth';
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [id]
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: ID del coach
  *     responses:
+ *       400:
+ *         description: id ausente o no es texto
  *       201:
  *         description: Solicitud enviada
  *   get:
@@ -52,7 +59,14 @@ import { requireAuth } from '../middleware/auth';
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [id]
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: ID del usuario que envió la solicitud
  *     responses:
+ *       400:
+ *         description: id ausente o no es texto
  *       201:
  *         description: Solicitud aceptada
  * /api/coaches/reject:
@@ -65,7 +79,14 @@ import { requireAuth } from '../middleware/auth';
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [id]
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: ID del usuario que envió la solicitud
  *     responses:
+ *       400:
+ *         description: id ausente o no es texto
  *       201:
  *         description: Solicitud rechazada
  */

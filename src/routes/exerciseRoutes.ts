@@ -27,6 +27,8 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Ejercicio actualizado
+ *       400:
+ *         description: Datos inválidos. Solo se aplican los campos editables; _id, __v y desconocidos se ignoran.
  */
 
 /**
