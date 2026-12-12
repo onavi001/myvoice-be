@@ -7,16 +7,6 @@ import {
   listMyFeedback,
 } from "../services/feedbackService";
 
-/**
- * @openapi
- * /api/feedback:
- *   post:
- *     tags: [Feedback]
- *     summary: Enviar comentario o sugerencia sobre la app
- *   get:
- *     tags: [Feedback]
- *     summary: Listar mis comentarios enviados
- */
 export const postFeedback = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, "No autenticado");
