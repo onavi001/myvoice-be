@@ -1,4 +1,4 @@
-import { Schema, model, Model, Types } from "mongoose";
+import { Schema, model, Model, Types } from 'mongoose';
 
 export interface IVideo {
   _id: Types.ObjectId;
@@ -11,4 +11,4 @@ const VideoSchema: Schema = new Schema<IVideo>({
   isCurrent: { type: Boolean, default: false },
 });
 
-export default model<IVideo>("Video", VideoSchema);
+export default model<IVideo>('Video', VideoSchema);

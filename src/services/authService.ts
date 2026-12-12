@@ -5,11 +5,12 @@ import User from '../models/Users';
 import { APP_URL, JWT_SECRET } from '../config';
 import { sendEmail } from '../utils/email';
 
-type ServiceResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; status: number; message: string };
+type ServiceResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
-export async function loginUser(email: string, password: string): Promise<ServiceResult<{ token: string; user: unknown }>> {
+export async function loginUser(
+  email: string,
+  password: string
+): Promise<ServiceResult<{ token: string; user: unknown }>> {
   const user = await User.findOne({ email });
   if (!user) return { ok: false, status: 401, message: 'Usuario no encontrado' };
 

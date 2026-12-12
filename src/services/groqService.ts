@@ -13,9 +13,7 @@ type GroqTextMessage = {
   content: string;
 };
 
-type GroqVisionContentPart =
-  | { type: 'text'; text: string }
-  | { type: 'image_url'; image_url: { url: string } };
+type GroqVisionContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 
 type GroqVisionMessage = {
   role: 'system' | 'user';
@@ -105,10 +103,7 @@ export async function requestGroqJson(prompt: string): Promise<string | null> {
   );
 }
 
-export async function requestGroqJsonWithVision(
-  prompt: string,
-  imageDataUrls: string[]
-): Promise<string | null> {
+export async function requestGroqJsonWithVision(prompt: string, imageDataUrls: string[]): Promise<string | null> {
   if (!GROQ_API_KEY || imageDataUrls.length === 0) return null;
 
   const userContent: GroqVisionContentPart[] = [
@@ -160,4 +155,3 @@ export async function requestGroqText(prompt: string, systemInstruction: string)
     GROQ_TEXT_TIMEOUT_MS
   );
 }
-

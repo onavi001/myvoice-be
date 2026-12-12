@@ -1,5 +1,5 @@
-import { Schema, model, Model, Types } from "mongoose";
-import { IDay } from "./Day";
+import { Schema, model, Model, Types } from 'mongoose';
+import { IDay } from './Day';
 
 export interface IRoutine {
   userId: Types.ObjectId;
@@ -13,14 +13,14 @@ export interface IRoutine {
 }
 
 const RoutineSchema: Schema = new Schema<IRoutine>({
-  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-  couchId: { type: Schema.Types.ObjectId, ref: "User"},
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  couchId: { type: Schema.Types.ObjectId, ref: 'User' },
   coachMessage: { type: String, maxlength: 500 },
   assignmentSeenAt: { type: Date },
   name: { type: String, required: true },
-  days: [{ type: Schema.Types.ObjectId, ref: "Day" }],
+  days: [{ type: Schema.Types.ObjectId, ref: 'Day' }],
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });
 
-export default model<IRoutine>("Routine", RoutineSchema);
+export default model<IRoutine>('Routine', RoutineSchema);

@@ -1,10 +1,5 @@
 import { Router } from 'express';
-import {
-  getProfile,
-  updateProfile,
-  getTrainingProfile,
-  updateTrainingProfile,
-} from '../controllers/profileController';
+import { getProfile, updateProfile, getTrainingProfile, updateTrainingProfile } from '../controllers/profileController';
 import { requireAuth } from '../middleware/auth';
 
 const router = Router();

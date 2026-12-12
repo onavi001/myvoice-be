@@ -1,5 +1,5 @@
-import { Schema, model, Model, Types } from "mongoose";
-import { IExercise } from "./Exercise";
+import { Schema, model, Model, Types } from 'mongoose';
+import { IExercise } from './Exercise';
 
 export interface IDay {
   _id: Types.ObjectId;
@@ -15,7 +15,7 @@ const DaySchema: Schema = new Schema<IDay>({
   musclesWorked: [String],
   warmupOptions: [String],
   explanation: String,
-  exercises: [{ type: Schema.Types.ObjectId, ref: "Exercise" }],
+  exercises: [{ type: Schema.Types.ObjectId, ref: 'Exercise' }],
 });
 
-export default model<IDay>("Day", DaySchema);
+export default model<IDay>('Day', DaySchema);

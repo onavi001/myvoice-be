@@ -29,4 +29,3 @@ export async function runWithOptionalTransaction<T>(
     await session.endSession();
   }
 }
-

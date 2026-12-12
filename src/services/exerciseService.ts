@@ -43,7 +43,10 @@ async function userOwnsExercise(userId: string, exerciseId: string) {
 }
 
 function parseAlternativesJson(content: string): ExerciseAlternative[] {
-  const cleaned = content.replace(/```json/gi, '').replace(/```/g, '').trim();
+  const cleaned = content
+    .replace(/```json/gi, '')
+    .replace(/```/g, '')
+    .trim();
 
   const tryParse = (raw: string) => {
     try {
@@ -208,11 +211,10 @@ export async function updateExerciseService(
 ): Promise<ServiceResult<unknown>> {
   const ownsExercise = await userOwnsExercise(userId, exerciseId);
   if (!ownsExercise) return { ok: false, status: 403, message: 'No autorizado' };
-  const exercise = await Exercise.findByIdAndUpdate(
-    exerciseId,
-    updateData as Record<string, unknown>,
-    { new: true, runValidators: true }
-  )
+  const exercise = await Exercise.findByIdAndUpdate(exerciseId, updateData as Record<string, unknown>, {
+    new: true,
+    runValidators: true,
+  })
     .populate('videos')
     .lean();
   if (!exercise) return { ok: false, status: 404, message: 'Ejercicio no encontrado' };

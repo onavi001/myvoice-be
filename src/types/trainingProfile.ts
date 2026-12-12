@@ -15,9 +15,7 @@ export interface TrainingProfile {
   updatedAt?: Date;
 }
 
-export function normalizeTrainingProfile(
-  input: TrainingProfilePayload | null | undefined
-): TrainingProfile | null {
+export function normalizeTrainingProfile(input: TrainingProfilePayload | null | undefined): TrainingProfile | null {
   if (!input) return null;
 
   const heightRaw = Number(input.heightCm);

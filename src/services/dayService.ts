@@ -13,7 +13,11 @@ async function userOwnsDay(userId: string, dayId: string) {
   return Routine.exists({ days: dayId, ...accessQuery });
 }
 
-export async function updateDayService(userId: string, dayId: string, dayName?: string): Promise<ServiceResult<unknown>> {
+export async function updateDayService(
+  userId: string,
+  dayId: string,
+  dayName?: string
+): Promise<ServiceResult<unknown>> {
   const ownsDay = await userOwnsDay(userId, dayId);
   if (!ownsDay) return { ok: false, status: 403, message: 'No autorizado' };
   const day = await Day.findByIdAndUpdate(dayId, { dayName }, { new: true }).populate('exercises').lean();
@@ -43,13 +47,20 @@ export async function resetDayProgressService(userId: string, dayId: string): Pr
   return { ok: true, data: { id: dayId } };
 }
 
-export async function addExerciseToDayService(userId: string, dayId: string, exercisePayload: unknown): Promise<ServiceResult<unknown>> {
+export async function addExerciseToDayService(
+  userId: string,
+  dayId: string,
+  exercisePayload: unknown
+): Promise<ServiceResult<unknown>> {
   const ownsDay = await userOwnsDay(userId, dayId);
   if (!ownsDay) return { ok: false, status: 403, message: 'No autorizado' };
   const day = await Day.findById(dayId);
   if (!day) return { ok: false, status: 404, message: 'Día no encontrado' };
   const exercise = await Exercise.create(exercisePayload);
-  day.set('exercises', [...(day.exercises as unknown as mongoose.Types.ObjectId[]), exercise._id as mongoose.Types.ObjectId]);
+  day.set('exercises', [
+    ...(day.exercises as unknown as mongoose.Types.ObjectId[]),
+    exercise._id as mongoose.Types.ObjectId,
+  ]);
   await day.save();
   return { ok: true, data: exercise };
 }

@@ -1,10 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import {
-  deleteExerciseService,
-  generateExercisesService,
-  updateExerciseService,
-} from '../services/exerciseService';
+import { deleteExerciseService, generateExercisesService, updateExerciseService } from '../services/exerciseService';
 import { generateExercisesSchema } from '../validators/exerciseValidators';
 
 // PUT /api/exercises/:id - Actualizar ejercicio

@@ -1,4 +1,3 @@
-
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -6,12 +5,7 @@ import swaggerUi from 'swagger-ui-express';
 // @ts-ignore
 import swaggerJSDoc from 'swagger-jsdoc';
 import { connectDB } from './utils/mongodb';
-import {
-  AUTH_RATE_LIMIT_MAX,
-  API_RATE_LIMIT_MAX,
-  API_RATE_LIMIT_WINDOW_MS,
-  PORT,
-} from './config';
+import { AUTH_RATE_LIMIT_MAX, API_RATE_LIMIT_MAX, API_RATE_LIMIT_WINDOW_MS, PORT } from './config';
 import userRoutes from './routes/userRoutes';
 import authRoutes from './routes/authRoutes';
 import profileRoutes from './routes/profileRoutes';
@@ -29,7 +23,6 @@ import feedbackRoutes from './routes/feedbackRoutes';
 import { errorHandler } from './middleware/errorHandler';
 import { createCorsOptions } from './utils/corsOptions';
 
-
 const app = express();
 
 const apiLimiter = rateLimit({
@@ -37,7 +30,11 @@ const apiLimiter = rateLimit({
   max: API_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Demasiadas solicitudes, intenta nuevamente más tarde', data: null, error: 'RATE_LIMIT_EXCEEDED' },
+  message: {
+    message: 'Demasiadas solicitudes, intenta nuevamente más tarde',
+    data: null,
+    error: 'RATE_LIMIT_EXCEEDED',
+  },
   skip: (req) => req.method === 'GET' && req.originalUrl.startsWith('/api/auth/verify'),
 });
 
@@ -46,7 +43,11 @@ const authLimiter = rateLimit({
   max: AUTH_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Demasiados intentos de autenticación, espera unos minutos', data: null, error: 'AUTH_RATE_LIMIT_EXCEEDED' },
+  message: {
+    message: 'Demasiados intentos de autenticación, espera unos minutos',
+    data: null,
+    error: 'AUTH_RATE_LIMIT_EXCEEDED',
+  },
   skip: (req) => req.method === 'GET' && req.path === '/verify',
 });
 
@@ -72,10 +73,9 @@ const swaggerOptions = {
       { name: 'Videos', description: 'Búsqueda y CRUD de videos' },
       { name: 'App', description: 'Versión mínima y actual de la app móvil' },
       { name: 'Feedback', description: 'Comentarios y sugerencias de usuarios' },
+      { name: 'ChatBot', description: 'Coach IA conversacional' },
     ],
-    servers: [
-      { url: 'http://localhost:4000' }
-    ],
+    servers: [{ url: 'http://localhost:4000' }],
     components: {
       securitySchemes: {
         bearerAuth: {
@@ -90,7 +90,10 @@ const swaggerOptions = {
           properties: {
             message: { type: 'string', example: 'Error al procesar la solicitud' },
             data: { type: 'null', example: null },
-            error: { oneOf: [{ type: 'string' }, { type: 'array' }, { type: 'object' }, { type: 'null' }], example: null },
+            error: {
+              oneOf: [{ type: 'string' }, { type: 'array' }, { type: 'object' }, { type: 'null' }],
+              example: null,
+            },
           },
         },
         UserSummary: {

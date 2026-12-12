@@ -1,17 +1,17 @@
-import { Schema, model, Document, Model, Types } from "mongoose";
+import { Schema, model, Document, Model, Types } from 'mongoose';
 
 export interface ICoachRequest extends Document {
   userId: Types.ObjectId;
   coachId: Types.ObjectId;
-  status: "pending" | "accepted" | "rejected";
+  status: 'pending' | 'accepted' | 'rejected';
   createdAt: Date;
 }
 
 const CoachRequestSchema: Schema = new Schema<ICoachRequest>({
-  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-  coachId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-  status: { type: String, enum: ["pending", "accepted", "rejected"], default: "pending", required: true },
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  coachId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending', required: true },
   createdAt: { type: Date, default: Date.now },
 });
 
-export default model<ICoachRequest>("CoachRequest", CoachRequestSchema);
+export default model<ICoachRequest>('CoachRequest', CoachRequestSchema);

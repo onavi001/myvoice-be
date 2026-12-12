@@ -74,20 +74,133 @@ type GeneratedDay = {
 };
 
 const EXERCISE_POOL: ExerciseTemplate[] = [
-  { name: 'Sentadilla', muscleGroup: ['Piernas'], equipment: ['gym', 'casa', 'pesas'], strengthSets: 5, strengthReps: 5, hypertrophySets: 4, hypertrophyReps: 10, enduranceSets: 3, enduranceReps: 15, tips: ['Mantener espalda neutra'] },
-  { name: 'Peso muerto rumano', muscleGroup: ['Piernas', 'Gluteos'], equipment: ['gym', 'pesas'], strengthSets: 5, strengthReps: 5, hypertrophySets: 4, hypertrophyReps: 8, enduranceSets: 3, enduranceReps: 12, tips: ['Bisagra de cadera controlada'] },
-  { name: 'Press banca', muscleGroup: ['Pecho', 'Triceps'], equipment: ['gym', 'pesas'], strengthSets: 5, strengthReps: 5, hypertrophySets: 4, hypertrophyReps: 8, enduranceSets: 3, enduranceReps: 12, tips: ['Escapulas retraidas'] },
-  { name: 'Flexiones', muscleGroup: ['Pecho', 'Triceps'], equipment: ['casa'], strengthSets: 4, strengthReps: 8, hypertrophySets: 4, hypertrophyReps: 12, enduranceSets: 3, enduranceReps: 20, tips: ['Core firme durante todo el movimiento'] },
-  { name: 'Remo con mancuerna', muscleGroup: ['Espalda', 'Biceps'], equipment: ['gym', 'pesas'], strengthSets: 5, strengthReps: 6, hypertrophySets: 4, hypertrophyReps: 10, enduranceSets: 3, enduranceReps: 15, tips: ['Tirar con codo, no con cuello'] },
-  { name: 'Remo invertido', muscleGroup: ['Espalda', 'Biceps'], equipment: ['casa'], strengthSets: 4, strengthReps: 8, hypertrophySets: 4, hypertrophyReps: 12, enduranceSets: 3, enduranceReps: 15, tips: ['Apretar escapulas al final'] },
-  { name: 'Press militar', muscleGroup: ['Hombros'], equipment: ['gym', 'pesas'], strengthSets: 5, strengthReps: 5, hypertrophySets: 4, hypertrophyReps: 10, enduranceSets: 3, enduranceReps: 14, tips: ['Evitar hiperextender la espalda'] },
-  { name: 'Plancha', muscleGroup: ['Core'], equipment: ['gym', 'casa', 'pesas'], strengthSets: 4, strengthReps: 30, hypertrophySets: 4, hypertrophyReps: 40, enduranceSets: 4, enduranceReps: 50, tips: ['Respirar de forma estable'] },
-  { name: 'Zancadas', muscleGroup: ['Piernas', 'Gluteos'], equipment: ['gym', 'casa', 'pesas'], strengthSets: 4, strengthReps: 8, hypertrophySets: 4, hypertrophyReps: 12, enduranceSets: 3, enduranceReps: 16, tips: ['Rodilla alineada al pie'] },
-  { name: 'Curl biceps', muscleGroup: ['Biceps'], equipment: ['gym', 'pesas'], strengthSets: 4, strengthReps: 6, hypertrophySets: 4, hypertrophyReps: 12, enduranceSets: 3, enduranceReps: 15, tips: ['No balancear el torso'] },
+  {
+    name: 'Sentadilla',
+    muscleGroup: ['Piernas'],
+    equipment: ['gym', 'casa', 'pesas'],
+    strengthSets: 5,
+    strengthReps: 5,
+    hypertrophySets: 4,
+    hypertrophyReps: 10,
+    enduranceSets: 3,
+    enduranceReps: 15,
+    tips: ['Mantener espalda neutra'],
+  },
+  {
+    name: 'Peso muerto rumano',
+    muscleGroup: ['Piernas', 'Gluteos'],
+    equipment: ['gym', 'pesas'],
+    strengthSets: 5,
+    strengthReps: 5,
+    hypertrophySets: 4,
+    hypertrophyReps: 8,
+    enduranceSets: 3,
+    enduranceReps: 12,
+    tips: ['Bisagra de cadera controlada'],
+  },
+  {
+    name: 'Press banca',
+    muscleGroup: ['Pecho', 'Triceps'],
+    equipment: ['gym', 'pesas'],
+    strengthSets: 5,
+    strengthReps: 5,
+    hypertrophySets: 4,
+    hypertrophyReps: 8,
+    enduranceSets: 3,
+    enduranceReps: 12,
+    tips: ['Escapulas retraidas'],
+  },
+  {
+    name: 'Flexiones',
+    muscleGroup: ['Pecho', 'Triceps'],
+    equipment: ['casa'],
+    strengthSets: 4,
+    strengthReps: 8,
+    hypertrophySets: 4,
+    hypertrophyReps: 12,
+    enduranceSets: 3,
+    enduranceReps: 20,
+    tips: ['Core firme durante todo el movimiento'],
+  },
+  {
+    name: 'Remo con mancuerna',
+    muscleGroup: ['Espalda', 'Biceps'],
+    equipment: ['gym', 'pesas'],
+    strengthSets: 5,
+    strengthReps: 6,
+    hypertrophySets: 4,
+    hypertrophyReps: 10,
+    enduranceSets: 3,
+    enduranceReps: 15,
+    tips: ['Tirar con codo, no con cuello'],
+  },
+  {
+    name: 'Remo invertido',
+    muscleGroup: ['Espalda', 'Biceps'],
+    equipment: ['casa'],
+    strengthSets: 4,
+    strengthReps: 8,
+    hypertrophySets: 4,
+    hypertrophyReps: 12,
+    enduranceSets: 3,
+    enduranceReps: 15,
+    tips: ['Apretar escapulas al final'],
+  },
+  {
+    name: 'Press militar',
+    muscleGroup: ['Hombros'],
+    equipment: ['gym', 'pesas'],
+    strengthSets: 5,
+    strengthReps: 5,
+    hypertrophySets: 4,
+    hypertrophyReps: 10,
+    enduranceSets: 3,
+    enduranceReps: 14,
+    tips: ['Evitar hiperextender la espalda'],
+  },
+  {
+    name: 'Plancha',
+    muscleGroup: ['Core'],
+    equipment: ['gym', 'casa', 'pesas'],
+    strengthSets: 4,
+    strengthReps: 30,
+    hypertrophySets: 4,
+    hypertrophyReps: 40,
+    enduranceSets: 4,
+    enduranceReps: 50,
+    tips: ['Respirar de forma estable'],
+  },
+  {
+    name: 'Zancadas',
+    muscleGroup: ['Piernas', 'Gluteos'],
+    equipment: ['gym', 'casa', 'pesas'],
+    strengthSets: 4,
+    strengthReps: 8,
+    hypertrophySets: 4,
+    hypertrophyReps: 12,
+    enduranceSets: 3,
+    enduranceReps: 16,
+    tips: ['Rodilla alineada al pie'],
+  },
+  {
+    name: 'Curl biceps',
+    muscleGroup: ['Biceps'],
+    equipment: ['gym', 'pesas'],
+    strengthSets: 4,
+    strengthReps: 6,
+    hypertrophySets: 4,
+    hypertrophyReps: 12,
+    enduranceSets: 3,
+    enduranceReps: 15,
+    tips: ['No balancear el torso'],
+  },
 ];
 
 function parseGroqJSONContent(content: string): { name?: string; days?: GeneratedDay[] } | null {
-  const cleaned = content.replace(/```json/gi, '').replace(/```/g, '').trim();
+  const cleaned = content
+    .replace(/```json/gi, '')
+    .replace(/```/g, '')
+    .trim();
 
   const tryParse = (raw: string) => {
     try {
@@ -148,9 +261,26 @@ function normalizeGeneratedDay(day: GeneratedDay, dayIndex: number) {
 
 function getGoalScheme(goal: RoutineGoal, level: RoutineLevel, template: ExerciseTemplate) {
   const levelFactor = level === 'principiante' ? 0 : level === 'intermedio' ? 1 : 2;
-  if (goal === 'fuerza') return { sets: Math.min(6, template.strengthSets + levelFactor), reps: Math.max(3, template.strengthReps - (levelFactor > 0 ? 1 : 0)), rest: '120', weightUnit: 'kg' as const };
-  if (goal === 'resistencia') return { sets: Math.max(2, template.enduranceSets), reps: template.enduranceReps + levelFactor * 2, rest: '45', weightUnit: 'kg' as const };
-  return { sets: Math.min(5, template.hypertrophySets + (level === 'avanzado' ? 1 : 0)), reps: template.hypertrophyReps, rest: '75', weightUnit: 'kg' as const };
+  if (goal === 'fuerza')
+    return {
+      sets: Math.min(6, template.strengthSets + levelFactor),
+      reps: Math.max(3, template.strengthReps - (levelFactor > 0 ? 1 : 0)),
+      rest: '120',
+      weightUnit: 'kg' as const,
+    };
+  if (goal === 'resistencia')
+    return {
+      sets: Math.max(2, template.enduranceSets),
+      reps: template.enduranceReps + levelFactor * 2,
+      rest: '45',
+      weightUnit: 'kg' as const,
+    };
+  return {
+    sets: Math.min(5, template.hypertrophySets + (level === 'avanzado' ? 1 : 0)),
+    reps: template.hypertrophyReps,
+    rest: '75',
+    weightUnit: 'kg' as const,
+  };
 }
 
 function pickExercisesForDay(pool: ExerciseTemplate[], usedNames: Set<string>, count: number): ExerciseTemplate[] {
@@ -277,9 +407,11 @@ function completeGeneratedDays(
           muscleGroup: template.muscleGroup,
           sets: scheme.sets,
           reps: scheme.reps,
-          repsUnit: input.goal === 'resistencia' && template.name === 'Plancha' ? ('seconds' as const) : ('count' as const),
+          repsUnit:
+            input.goal === 'resistencia' && template.name === 'Plancha' ? ('seconds' as const) : ('count' as const),
           weightUnit: scheme.weightUnit,
-          weight: input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
+          weight:
+            input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
           rest: scheme.rest,
           tips: template.tips,
           completed: false,
@@ -308,7 +440,8 @@ function completeGeneratedDays(
         reps: scheme.reps,
         repsUnit: input.goal === 'resistencia' && template.name === 'Plancha' ? 'seconds' : 'count',
         weightUnit: scheme.weightUnit,
-        weight: input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
+        weight:
+          input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
         rest: scheme.rest,
         tips: template.tips,
         notes: '',
@@ -321,7 +454,8 @@ function completeGeneratedDays(
           dayName: `Dia ${i + 1}`,
           musclesWorked: Array.from(new Set(exercises.flatMap((item) => item.muscleGroup))),
           warmupOptions: ['Movilidad articular', 'Activacion de core'],
-          explanation: `Sesion enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
+          explanation:
+            `Sesion enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
           exercises,
         },
         i
@@ -409,7 +543,9 @@ export async function createRoutineWithRelations(input: {
 export async function deleteRoutineCascade(routineId: string, dayIds: string[]): Promise<void> {
   await runWithOptionalTransaction(
     async (session) => {
-      const days = await Day.find({ _id: { $in: dayIds } }).session(session).lean();
+      const days = await Day.find({ _id: { $in: dayIds } })
+        .session(session)
+        .lean();
       const exerciseIds = days.flatMap((day) => (day.exercises || []).map((exerciseId) => exerciseId.toString()));
       if (exerciseIds.length > 0) {
         await Exercise.deleteMany({ _id: { $in: exerciseIds } }).session(session);
@@ -451,10 +587,9 @@ export async function addDayWithExercises(input: {
         exerciseIds.push(exercise._id as mongoose.Types.ObjectId);
       }
 
-      const [day] = await Day.create(
-        [{ dayName, musclesWorked, warmupOptions, explanation, exercises: exerciseIds }],
-        { session }
-      );
+      const [day] = await Day.create([{ dayName, musclesWorked, warmupOptions, explanation, exercises: exerciseIds }], {
+        session,
+      });
       await Routine.findByIdAndUpdate(routineId, { $push: { days: day._id } }, { session });
       return day;
     },
@@ -472,11 +607,7 @@ export async function addDayWithExercises(input: {
   );
 }
 
-export async function updateRoutineWithRelations(input: {
-  routineId: string;
-  name?: string;
-  days: DayInput[];
-}) {
+export async function updateRoutineWithRelations(input: { routineId: string; name?: string; days: DayInput[] }) {
   const { routineId, name, days } = input;
   const routine = await Routine.findById(routineId);
   if (!routine) return null;
@@ -555,8 +686,7 @@ export async function generateRoutineDraft(input: {
   const sessionDurationMin = Math.min(180, Math.max(20, Number(input.sessionDurationMin) || 60));
   const heightCm = Math.min(230, Math.max(120, Number(input.heightCm) || 170));
   const weightKg = Math.min(250, Math.max(30, Number(input.weightKg) || 70));
-  const biologicalSex: BiologicalSex =
-    input.biologicalSex === 'femenino' ? 'femenino' : 'masculino';
+  const biologicalSex: BiologicalSex = input.biologicalSex === 'femenino' ? 'femenino' : 'masculino';
   const sessionPlan = buildSessionExercisePlan({
     sessionDurationMin,
     goal: input.goal,
@@ -614,7 +744,8 @@ export async function generateRoutineDraft(input: {
           reps: scheme.reps,
           repsUnit: input.goal === 'resistencia' && template.name === 'Plancha' ? 'seconds' : 'count',
           weightUnit: scheme.weightUnit,
-          weight: input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
+          weight:
+            input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
           rest: scheme.rest,
           tips: template.tips,
           notes: '',
@@ -628,7 +759,8 @@ export async function generateRoutineDraft(input: {
             dayName: `Dia ${i + 1}`,
             musclesWorked,
             warmupOptions: ['Movilidad articular', 'Activacion de core'],
-            explanation: `Sesion enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
+            explanation:
+              `Sesion enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
             exercises,
           },
           i
@@ -647,12 +779,7 @@ export async function generateRoutineDraft(input: {
   };
 }
 
-function buildRoutineImportPrompt(input: {
-  name: string;
-  notes: string;
-  extractedText: string;
-  imageCount: number;
-}) {
+function buildRoutineImportPrompt(input: { name: string; notes: string; extractedText: string; imageCount: number }) {
   return `
 Analiza el material adjunto (imagenes y/o texto extraido de documentos) y reconstruye la rutina de entrenamiento en ESPANOL.
 Devuelve SOLO JSON valido (sin markdown ni texto adicional).
@@ -897,4 +1024,3 @@ export async function resetRoutineProgressForUser(userId: string, routineId: str
   }
   return { status: 'ok' as const };
 }
-

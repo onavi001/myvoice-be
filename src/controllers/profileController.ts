@@ -1,10 +1,7 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { getProfileService, updateProfileService } from '../services/profileService';
-import {
-  getTrainingProfileService,
-  upsertTrainingProfileService,
-} from '../services/trainingProfileService';
+import { getTrainingProfileService, upsertTrainingProfileService } from '../services/trainingProfileService';
 
 // Obtener perfil de usuario autenticado
 export const getProfile = async (req: Request, res: Response) => {

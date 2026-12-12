@@ -3,7 +3,6 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 
-
 // Obtener todos los usuarios (solo admin)
 export const getUsers = async (req: Request, res: Response) => {
   try {

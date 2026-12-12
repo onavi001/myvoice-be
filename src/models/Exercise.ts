@@ -1,5 +1,5 @@
-import { Schema, model, Model, Types } from "mongoose";
-import { IVideo } from "./Video";
+import { Schema, model, Model, Types } from 'mongoose';
+import { IVideo } from './Video';
 
 export interface IExercise {
   _id: Types.ObjectId;
@@ -7,8 +7,8 @@ export interface IExercise {
   muscleGroup: string[];
   sets: number;
   reps: number;
-  repsUnit: "count" | "seconds";
-  weightUnit: "kg" | "lb";
+  repsUnit: 'count' | 'seconds';
+  weightUnit: 'kg' | 'lb';
   weight: number;
   rest: string;
   tips: string[];
@@ -23,15 +23,15 @@ const ExerciseSchema: Schema = new Schema<IExercise>({
   muscleGroup: [String],
   sets: Number,
   reps: Number,
-  repsUnit: { type: String, enum: ["count", "seconds"], default: "count" },
+  repsUnit: { type: String, enum: ['count', 'seconds'], default: 'count' },
   weight: Number,
-  weightUnit: { type: String, enum: ["kg", "lb"], default: "kg" },
+  weightUnit: { type: String, enum: ['kg', 'lb'], default: 'kg' },
   rest: String,
   tips: [String],
   completed: { type: Boolean, default: false },
-  videos: [{ type: Schema.Types.ObjectId, ref: "Video" }],
+  videos: [{ type: Schema.Types.ObjectId, ref: 'Video' }],
   notes: String,
   circuitId: String,
 });
 
-export default model<IExercise>("Exercise", ExerciseSchema);
+export default model<IExercise>('Exercise', ExerciseSchema);
