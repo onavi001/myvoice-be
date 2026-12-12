@@ -7,21 +7,18 @@ type ServiceError = { ok: false; status: number; message: string; details?: unkn
 type ServiceOk<T> = { ok: true; data: T };
 type ServiceResult<T> = ServiceOk<T> | ServiceError;
 
+// Mismas reglas de nombre que el registro: un usuario con acentos, ñ o un nombre corto debe poder editarse.
+const userName = z
+  .string()
+  .trim()
+  .min(1, 'El nombre es obligatorio')
+  .max(80, 'El nombre no puede exceder 80 caracteres');
+
 const UserUpdateSchema = z
   .object({
-    name: z
-      .string()
-      .min(3)
-      .max(50)
-      .regex(/^[a-zA-Z0-9\s-]+$/)
-      .optional(),
-    username: z
-      .string()
-      .min(3)
-      .max(50)
-      .regex(/^[a-zA-Z0-9\s-]+$/)
-      .optional(),
-    email: z.string().email().max(100),
+    name: userName.optional(),
+    username: userName.optional(),
+    email: z.string().trim().email().max(254),
     role: z.enum(['user', 'coach', 'admin']),
   })
   .refine((data) => Boolean(data.name ?? data.username), {
