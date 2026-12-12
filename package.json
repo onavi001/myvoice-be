@@ -42,5 +42,11 @@
     "ts-node": "^10.9.1",
     "typescript": "^5.0.4",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "swagger-jsdoc": {
+      "glob": "^14.0.9"
+    },
+    "minimatch": "^11.0.12"
   }
 }
