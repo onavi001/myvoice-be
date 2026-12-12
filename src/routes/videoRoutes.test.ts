@@ -59,15 +59,69 @@ describe('videos compartidos', () => {
 
   it('un usuario normal puede seguir creando videos', async () => {
     const token = await tokenFor('user');
-    const res = await call('POST', '', token, { url: 'https://youtu.be/b', isCurrent: true });
+    const res = await call('POST', '', token, { url: 'https://youtu.be/bbbbbbbbbbb', isCurrent: true });
     expect(res.status).toBe(201);
   });
 
   it('un admin puede editar videos', async () => {
     const video = await Video.create({ url: 'https://youtu.be/a', isCurrent: true });
     const token = await tokenFor('admin');
-    expect((await call('PUT', `/${video.id}`, token, { url: 'https://youtu.be/c', isCurrent: false })).status).toBe(
-      200
+    expect(
+      (await call('PUT', `/${video.id}`, token, { url: 'https://youtu.be/ccccccccccc', isCurrent: false })).status
+    ).toBe(200);
+    expect((await Video.findById(video.id).lean())!.url).toBe('https://www.youtube.com/embed/ccccccccccc');
+  });
+});
+
+describe('URLs de video', () => {
+  it('rechaza URLs que no son un video de YouTube o un archivo de video, sin crear nada', async () => {
+    const token = await tokenFor('user');
+    for (const url of [
+      undefined,
+      '',
+      'no es una url',
+      'https://sitio-raro.com/pagina?ref=youtube.com',
+      'javascript:alert(1)//youtube.com',
+      'ftp://ejemplo.com/video.mp4',
+      'https://youtu.be/corto',
+      'https://www.youtube.com/watch?v=aaaaaaaaaaa"><script>',
+      'https://ejemplo.com/video.avi',
+    ]) {
+      const res = await call('POST', '', token, { url, isCurrent: false });
+      expect(res.status, String(url)).toBe(400);
+    }
+    const res = await call('POST', '', token, { url: 'https://evil.example', isCurrent: false });
+    expect(((await res.json()) as { message: string }).message).toBe(
+      'Ingresa una URL válida (YouTube o .mp4, .webm, .ogg)'
     );
+    expect(await Video.countDocuments()).toBe(0);
+  });
+
+  it('guarda los enlaces de YouTube en su versión embebible y los archivos tal cual', async () => {
+    const token = await tokenFor('user');
+    const saved: string[] = [];
+    for (const url of [
+      'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=30',
+      'https://youtube.com/shorts/bbbbbbbbbbb',
+      'https://www.youtube.com/embed/ccccccccccc',
+      'https://ejemplo.com/clips/sentadilla.mp4?v=2',
+    ]) {
+      const res = await call('POST', '', token, { url, isCurrent: false });
+      expect(res.status).toBe(201);
+      saved.push(((await res.json()) as { data: { url: string } }).data.url);
+    }
+    expect(saved).toEqual([
+      'https://www.youtube.com/embed/aaaaaaaaaaa',
+      'https://www.youtube.com/embed/bbbbbbbbbbb',
+      'https://www.youtube.com/embed/ccccccccccc',
+      'https://ejemplo.com/clips/sentadilla.mp4?v=2',
+    ]);
+  });
+
+  it('un admin tampoco puede guardar una URL inválida', async () => {
+    const video = await Video.create({ url: 'https://www.youtube.com/embed/aaaaaaaaaaa', isCurrent: true });
+    const token = await tokenFor('admin');
+    expect((await call('PUT', `/${video.id}`, token, { url: 'https://evil.example' })).status).toBe(400);
+    expect((await Video.findById(video.id).lean())!.url).toBe('https://www.youtube.com/embed/aaaaaaaaaaa');
   });
 });

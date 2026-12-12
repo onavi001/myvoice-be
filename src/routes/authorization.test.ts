@@ -11,7 +11,7 @@ import Day from '../models/Day';
 import Exercise from '../models/Exercise';
 import Routine from '../models/Routine';
 import User from '../models/Users';
-import '../models/Video'; // populate('videos') necesita el modelo registrado, como en el servidor real
+import Video from '../models/Video'; // populate('videos') necesita el modelo registrado, como en el servidor real
 import { signSessionToken } from '../utils/sessionToken';
 import authRoutes from './authRoutes';
 import coachRoutes from './coachRoutes';
@@ -141,5 +141,34 @@ describe('PUT /api/exercises/:id', () => {
     expect(res.status).toBe(200);
     const saved = await Exercise.findById(exercise._id).lean();
     expect(saved).toMatchObject({ name: 'Press banca', sets: 4 });
+  });
+
+  it('guarda los videos como ids y rechaza videos sin crear con 400', async () => {
+    const user = await createUser('ana');
+    const exercise = await Exercise.create({ name: 'Press', sets: 3, reps: 10 });
+    const day = await Day.create({ dayName: 'Día', exercises: [exercise._id] });
+    await Routine.create({ userId: user._id, name: 'R', days: [day._id] });
+    const [a, b] = await Video.create([
+      { url: 'https://www.youtube.com/embed/aaaaaaaaaaa', isCurrent: true },
+      { url: 'https://www.youtube.com/embed/bbbbbbbbbbb', isCurrent: false },
+    ]);
+    const put = (videos: unknown) =>
+      fetch(`${baseUrl}/api/exercises/${exercise.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${signSessionToken(user)}` },
+        body: JSON.stringify({ videos }),
+      });
+
+    // Como id y como video poblado (lo que manda la app al editar el ejercicio completo).
+    const ok = await put([a.id, { _id: b.id, url: b.url, isCurrent: false, __v: 0 }]);
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { data: { videos: { url: string }[] } };
+    expect(body.data.videos.map((v) => v.url)).toEqual([a.url, b.url]);
+
+    for (const bad of [[{ url: 'https://youtu.be/ccccccccccc', isCurrent: false }], ['no-es-un-id'], [{ $gt: '' }]]) {
+      expect((await put(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    const saved = await Exercise.findById(exercise._id).lean();
+    expect(saved!.videos.map(String)).toEqual([a.id, b.id]);
   });
 });

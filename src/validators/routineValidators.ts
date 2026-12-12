@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { videoRefSchema } from './videoValidators';
 
 const exerciseInputSchema = z.object({
   _id: z.string().optional(),
@@ -14,7 +15,7 @@ const exerciseInputSchema = z.object({
   notes: z.string().optional(),
   circuitId: z.string().optional(),
   completed: z.boolean().optional(),
-  videos: z.array(z.any()).optional(),
+  videos: z.array(videoRefSchema).max(50).optional(),
 });
 
 /** POST /api/days/:id/exercises: el servidor asigna el _id y el nombre es obligatorio. */

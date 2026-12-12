@@ -20,15 +20,24 @@ import { requireAuth, requireRole } from '../middleware/auth';
  *   post:
  *     tags: [Videos]
  *     summary: Crear video
+ *     description: Solo enlaces http(s) de YouTube con id de video (se guardan como /embed/ID) o archivos .mp4, .webm, .ogg.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [url]
+ *             properties:
+ *               url:
+ *                 type: string
+ *               isCurrent:
+ *                 type: boolean
  *     responses:
  *       201:
  *         description: Video creado
+ *       400:
+ *         description: URL de video no válida
  * /api/videos/{id}:
  *   put:
  *     tags: [Videos]
@@ -48,6 +57,8 @@ import { requireAuth, requireRole } from '../middleware/auth';
  *     responses:
  *       200:
  *         description: Video actualizado
+ *       400:
+ *         description: URL de video no válida
  *       403:
  *         description: Solo administradores
  *   delete:

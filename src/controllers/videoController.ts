@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { createVideoSchema, INVALID_VIDEO_URL, updateVideoSchema } from '../validators/videoValidators';
 import {
   createVideoService,
   deleteVideoService,
@@ -27,7 +28,9 @@ export const createVideo = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const result = await createVideoService(req.body);
+    const parsed = createVideoSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, parsed.error.issues[0]?.message ?? INVALID_VIDEO_URL);
+    const result = await createVideoService(parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Video creado correctamente', result.data);
   } catch (error) {
@@ -41,7 +44,9 @@ export const updateVideo = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
   try {
-    const result = await updateVideoService(id, req.body);
+    const parsed = updateVideoSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, parsed.error.issues[0]?.message ?? INVALID_VIDEO_URL);
+    const result = await updateVideoService(id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Video actualizado correctamente', result.data);
   } catch (error) {
