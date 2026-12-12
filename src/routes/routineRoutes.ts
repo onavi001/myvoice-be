@@ -12,6 +12,7 @@ import {
   getSessionExercisePlan,
 } from '../controllers/routineController';
 import { requireAuth } from '../middleware/auth';
+import { requireAiQuota } from '../middleware/aiQuota';
 
 const router = Router();
 router.use(requireAuth);
@@ -79,8 +80,38 @@ router.use(requireAuth);
 
 router.get('/', listRoutines);
 router.post('/', createRoutine);
-router.post('/generate', generateRoutine);
-router.post('/generate-from-import', generateRoutineFromImportHandler);
+/**
+ * @openapi
+ * /api/routines/generate:
+ *   post:
+ *     tags: [Routines]
+ *     summary: Generar un borrador de rutina con IA
+ *     description: Cuenta para el límite mensual `aiGenerate` del plan gratis (5/mes). Solo cuentan las respuestas exitosas; los admins no tienen límite.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Generación exitosa
+ *       429:
+ *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
+ */
+router.post('/generate', requireAiQuota('aiGenerate'), generateRoutine);
+/**
+ * @openapi
+ * /api/routines/generate-from-import:
+ *   post:
+ *     tags: [Routines]
+ *     summary: Importar una rutina desde texto o imágenes con IA
+ *     description: Cuenta para el límite mensual `aiImport` del plan gratis (3/mes). Solo cuentan las respuestas exitosas; los admins no tienen límite.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Generación exitosa
+ *       429:
+ *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
+ */
+router.post('/generate-from-import', requireAiQuota('aiImport'), generateRoutineFromImportHandler);
 router.post('/session-plan', getSessionExercisePlan);
 router.get('/:routineId', getRoutine);
 router.put('/:routineId', updateRoutine);

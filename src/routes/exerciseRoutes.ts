@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { updateExercise, deleteExercise, generateExercises } from '../controllers/exerciseController';
 import { requireAuth } from '../middleware/auth';
+import { requireAiQuota } from '../middleware/aiQuota';
 
 const router = Router();
 router.use(requireAuth);
@@ -28,7 +29,22 @@ router.use(requireAuth);
  *         description: Ejercicio actualizado
  */
 
-router.post('/generate', generateExercises);
+/**
+ * @openapi
+ * /api/exercises/generate:
+ *   post:
+ *     tags: [Exercises]
+ *     summary: Generar alternativas para un ejercicio con IA
+ *     description: Cuenta para el límite mensual `aiRegenerateExercise` del plan gratis (15/mes). Solo cuentan las respuestas exitosas; los admins no tienen límite.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Generación exitosa
+ *       429:
+ *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
+ */
+router.post('/generate', requireAiQuota('aiRegenerateExercise'), generateExercises);
 router.put('/:id', updateExercise);
 router.delete('/:id', deleteExercise);
 

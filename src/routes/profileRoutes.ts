@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getProfile, updateProfile, getTrainingProfile, updateTrainingProfile } from '../controllers/profileController';
+import {
+  getProfile,
+  updateProfile,
+  getTrainingProfile,
+  updateTrainingProfile,
+  getAiUsage,
+} from '../controllers/profileController';
 import { requireAuth } from '../middleware/auth';
 
 const router = Router();
@@ -78,6 +84,19 @@ router.use(requireAuth);
  *         description: Perfil guardado
  */
 
+/**
+ * @openapi
+ * /api/profile/ai-usage:
+ *   get:
+ *     tags: [Profile]
+ *     summary: Uso mensual de funciones de IA y límites del plan gratis
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "data: { month: 'YYYY-MM' (UTC), unlimited, limits, counts } por función (aiGenerate, aiImport, aiRegenerateExercise)"
+ */
+router.get('/ai-usage', getAiUsage);
 router.get('/training', getTrainingProfile);
 router.put('/training', updateTrainingProfile);
 router.get('/', getProfile);
