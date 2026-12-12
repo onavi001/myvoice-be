@@ -1,12 +1,12 @@
 import { Schema, model, Model, Types } from 'mongoose';
 
 export interface IProgress {
-  userId: Schema.Types.ObjectId;
-  routineId: Schema.Types.ObjectId;
+  userId: Types.ObjectId;
+  routineId: Types.ObjectId;
   routineName: string;
-  dayId: Schema.Types.ObjectId;
+  dayId: Types.ObjectId;
   dayName: string;
-  exerciseId: Schema.Types.ObjectId;
+  exerciseId: Types.ObjectId;
   exerciseName: string;
   sets: number;
   reps: number;

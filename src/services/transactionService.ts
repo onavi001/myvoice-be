@@ -1,9 +1,11 @@
 import mongoose, { ClientSession } from 'mongoose';
 
+/** Mongo standalone (desarrollo local) no soporta transacciones; Atlas sí. El mensaje cambia según el driver. */
 function isTransactionUnsupported(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.includes('Transaction numbers are only allowed') ||
+    message.includes('does not support retryable writes') ||
     message.includes('replica set') ||
     message.includes('not supported')
   );
