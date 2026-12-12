@@ -17,6 +17,10 @@ const exerciseInputSchema = z.object({
   videos: z.array(z.any()).optional(),
 });
 
+/** POST /api/days/:id/exercises: el servidor asigna el _id y el nombre es obligatorio. */
+export const addExerciseSchema = exerciseInputSchema.omit({ _id: true }).extend({ name: z.string().min(1) });
+export type AddExerciseInput = z.infer<typeof addExerciseSchema>;
+
 const dayInputSchema = z.object({
   _id: z.string().optional(),
   dayName: z.string().min(1),

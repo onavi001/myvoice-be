@@ -3,6 +3,7 @@ import Day from '../models/Day';
 import Exercise from '../models/Exercise';
 import Routine from '../models/Routine';
 import { buildRoutineAccessQuery } from './routineService';
+import type { AddExerciseInput } from '../validators/routineValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -50,7 +51,7 @@ export async function resetDayProgressService(userId: string, dayId: string): Pr
 export async function addExerciseToDayService(
   userId: string,
   dayId: string,
-  exercisePayload: unknown
+  exercisePayload: AddExerciseInput
 ): Promise<ServiceResult<unknown>> {
   const ownsDay = await userOwnsDay(userId, dayId);
   if (!ownsDay) return { ok: false, status: 403, message: 'No autorizado' };

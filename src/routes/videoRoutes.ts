@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { searchVideos, createVideo, updateVideo, deleteVideo } from '../controllers/videoController';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 /**
  * @openapi
@@ -32,7 +32,7 @@ import { requireAuth } from '../middleware/auth';
  * /api/videos/{id}:
  *   put:
  *     tags: [Videos]
- *     summary: Actualizar video
+ *     summary: Actualizar video (solo admin)
  *     parameters:
  *       - in: path
  *         name: id
@@ -48,9 +48,11 @@ import { requireAuth } from '../middleware/auth';
  *     responses:
  *       200:
  *         description: Video actualizado
+ *       403:
+ *         description: Solo administradores
  *   delete:
  *     tags: [Videos]
- *     summary: Eliminar video
+ *     summary: Eliminar video (solo admin)
  *     parameters:
  *       - in: path
  *         name: id
@@ -60,6 +62,8 @@ import { requireAuth } from '../middleware/auth';
  *     responses:
  *       204:
  *         description: Video eliminado
+ *       403:
+ *         description: Solo administradores
  */
 
 const router = Router();
@@ -67,7 +71,8 @@ router.use(requireAuth);
 
 router.get('/', searchVideos);
 router.post('/', createVideo);
-router.put('/:id', updateVideo);
-router.delete('/:id', deleteVideo);
+// Los videos se comparten entre ejercicios de distintos usuarios: solo un admin puede editarlos o borrarlos.
+router.put('/:id', requireRole('admin'), updateVideo);
+router.delete('/:id', requireRole('admin'), deleteVideo);
 
 export default router;

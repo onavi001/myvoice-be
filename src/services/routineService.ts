@@ -19,8 +19,15 @@ type ExerciseInput = {
   notes?: string;
   circuitId?: string;
   completed?: boolean;
-  videos?: unknown[];
+  /** Ids de video o videos poblados; Mongoose los convierte a ObjectId. */
+  videos?: (string | { _id?: string; url?: string; isCurrent?: boolean })[];
 };
+
+/** Los videos pueden llegar poblados ({ _id, url }) o como ids; en la base solo se guardan los ids. */
+const toExerciseDoc = ({ videos, ...rest }: ExerciseInput) => ({
+  ...rest,
+  videos: (videos ?? []).map((video) => (typeof video === 'string' ? video : video._id)).filter(Boolean) as string[],
+});
 
 type DayInput = {
   _id?: string;
@@ -45,7 +52,7 @@ export async function createRoutineWithRelations(input: {
       for (const incomingDay of days) {
         const exerciseIds: mongoose.Types.ObjectId[] = [];
         for (const incomingExercise of incomingDay.exercises || []) {
-          const [exercise] = await Exercise.create([incomingExercise], { session });
+          const [exercise] = await Exercise.create([toExerciseDoc(incomingExercise)], { session });
           exerciseIds.push(exercise._id as mongoose.Types.ObjectId);
         }
         const [day] = await Day.create(
@@ -81,7 +88,7 @@ export async function createRoutineWithRelations(input: {
       for (const incomingDay of days) {
         const exerciseIds: mongoose.Types.ObjectId[] = [];
         for (const incomingExercise of incomingDay.exercises || []) {
-          const exercise = await Exercise.create(incomingExercise);
+          const exercise = await Exercise.create(toExerciseDoc(incomingExercise));
           exerciseIds.push(exercise._id as mongoose.Types.ObjectId);
         }
         const day = await Day.create({
@@ -148,7 +155,7 @@ export async function addDayWithExercises(input: {
     async (session) => {
       const exerciseIds: mongoose.Types.ObjectId[] = [];
       for (const exData of exercises || []) {
-        const [exercise] = await Exercise.create([exData], { session });
+        const [exercise] = await Exercise.create([toExerciseDoc(exData)], { session });
         exerciseIds.push(exercise._id as mongoose.Types.ObjectId);
       }
 
@@ -161,7 +168,7 @@ export async function addDayWithExercises(input: {
     async () => {
       const exerciseIds: mongoose.Types.ObjectId[] = [];
       for (const exData of exercises || []) {
-        const exercise = await Exercise.create(exData);
+        const exercise = await Exercise.create(toExerciseDoc(exData));
         exerciseIds.push(exercise._id as mongoose.Types.ObjectId);
       }
       const day = new Day({ dayName, musclesWorked, warmupOptions, explanation, exercises: exerciseIds });
@@ -178,9 +185,18 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
   if (!routine) return null;
 
   routine.name = name ?? routine.name;
+
+  // Solo se reutilizan días y ejercicios que ya pertenecen a esta rutina. Un _id ajeno se trata como
+  // elemento nuevo; si no, cualquiera con el id de un día o ejercicio de otro usuario podría editarlo.
+  const ownDays = await Day.find({ _id: { $in: routine.days as unknown as mongoose.Types.ObjectId[] } });
+  const ownDayById = new Map(ownDays.map((day) => [day._id.toString(), day]));
+  const ownExerciseIds = new Set(
+    ownDays.flatMap((day) => (day.exercises as unknown as mongoose.Types.ObjectId[]).map((id) => id.toString()))
+  );
+
   const nextDayIds: mongoose.Types.ObjectId[] = [];
   for (const incomingDay of days) {
-    let dayDoc = incomingDay._id ? await Day.findById(incomingDay._id) : null;
+    let dayDoc = (incomingDay._id && ownDayById.get(incomingDay._id)) || null;
 
     if (!dayDoc) {
       dayDoc = new Day({
@@ -199,7 +215,8 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 
     const nextExerciseIds: mongoose.Types.ObjectId[] = [];
     for (const incomingExercise of incomingDay.exercises || []) {
-      let exerciseDoc = incomingExercise._id ? await Exercise.findById(incomingExercise._id) : null;
+      const isOwnExercise = Boolean(incomingExercise._id && ownExerciseIds.has(incomingExercise._id));
+      let exerciseDoc = isOwnExercise ? await Exercise.findById(incomingExercise._id) : null;
       if (!exerciseDoc) {
         exerciseDoc = new Exercise({
           name: incomingExercise.name || 'Ejercicio',
@@ -217,7 +234,8 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
           videos: incomingExercise.videos || [],
         });
       } else {
-        Object.assign(exerciseDoc, incomingExercise);
+        const { _id: _ignoredId, ...changes } = incomingExercise;
+        Object.assign(exerciseDoc, changes);
       }
       await exerciseDoc.save();
       nextExerciseIds.push(exerciseDoc._id as mongoose.Types.ObjectId);
