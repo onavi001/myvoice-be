@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import User from '../models/Users';
 import authRoutes from './authRoutes';
 import profileRoutes from './profileRoutes';
+import userRoutes from './userRoutes';
 
 vi.mock('../utils/email', () => ({ sendEmail: vi.fn() }));
 const { sendEmail } = await import('../utils/email');
@@ -25,6 +26,7 @@ beforeAll(async () => {
   app.use(express.json());
   app.use('/api/auth', authRoutes);
   app.use('/api/profile', profileRoutes);
+  app.use('/api/users', userRoutes);
   server = app.listen(0);
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -109,5 +111,77 @@ describe('sesiones', () => {
     expect(verify.user).not.toHaveProperty('sessionVersion');
     const profile = (await (await request('GET', '/api/profile', token)).json()).data;
     expect(profile).not.toHaveProperty('sessionVersion');
+  });
+});
+
+describe('regla de contraseña: mínimo 8 caracteres de cualquier tipo', () => {
+  const RULE = 'La contraseña debe tener al menos 8 caracteres';
+  const messageOf = async (res: Response) => (await res.json()).message;
+
+  it('el registro rechaza contraseñas cortas y acepta 8 caracteres de cualquier tipo', async () => {
+    const short = await request('POST', '/api/users', undefined, {
+      username: 'bea',
+      email: 'bea@x.y',
+      password: 'corta1',
+    });
+    expect(short.status).toBe(400);
+    expect(await messageOf(short)).toBe(RULE);
+    expect(await User.countDocuments({ email: 'bea@x.y' })).toBe(0);
+
+    const ok = await request('POST', '/api/users', undefined, {
+      username: 'bea',
+      email: 'bea@x.y',
+      password: 'mi clave',
+    });
+    expect(ok.status).toBe(201);
+    const accented = await request('POST', '/api/users', undefined, {
+      username: 'cris',
+      email: 'cris@x.y',
+      password: 'contraseña-ñ',
+    });
+    expect(accented.status).toBe(201);
+  });
+
+  it('sin contraseña el registro sigue diciendo qué falta', async () => {
+    const res = await request('POST', '/api/users', undefined, { username: 'bea', email: 'bea@x.y' });
+    expect(res.status).toBe(400);
+    expect(await messageOf(res)).toBe('Nombre, correo y contraseña son requeridos');
+  });
+
+  it('restablecer rechaza una contraseña corta sin gastar el enlace', async () => {
+    await request('POST', '/api/auth/forgot-password', undefined, { email: 'ana@x.y' });
+    const resetToken = /token=([^"<\s]+)/.exec(vi.mocked(sendEmail).mock.calls[0][0].html)![1];
+
+    const short = await request('POST', '/api/auth/reset-password', undefined, {
+      token: resetToken,
+      password: '1234567',
+    });
+    expect(short.status).toBe(400);
+    expect(await messageOf(short)).toBe(RULE);
+    await login('vieja-123');
+
+    const ok = await request('POST', '/api/auth/reset-password', undefined, {
+      token: resetToken,
+      password: '12345678',
+    });
+    expect(ok.status).toBe(200);
+    await login('12345678');
+  });
+
+  it('cambiar la contraseña en el perfil aplica la regla; vacía no la cambia', async () => {
+    const { token } = await login();
+    const short = await request('PUT', '/api/profile', token, { password: 'Ab1!', oldPassword: 'vieja-123' });
+    expect(short.status).toBe(400);
+    expect(await messageOf(short)).toBe(RULE);
+    expect(await profileStatus(token)).toBe(200);
+
+    const empty = await request('PUT', '/api/profile', token, { password: '', oldPassword: '', bio: 'hola' });
+    expect(empty.status).toBe(200);
+    await login('vieja-123');
+  });
+
+  it('las cuentas con contraseñas cortas de antes siguen pudiendo entrar', async () => {
+    await User.updateOne({ email: 'ana@x.y' }, { password: await bcrypt.hash('abc', 4) });
+    await login('abc');
   });
 });

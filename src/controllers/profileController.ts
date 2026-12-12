@@ -3,6 +3,7 @@ import { sendError, sendSuccess } from '../utils/apiResponse';
 import { getProfileService, updateProfileService } from '../services/profileService';
 import { getTrainingProfileService, upsertTrainingProfileService } from '../services/trainingProfileService';
 import { getAiUsageSummary } from '../services/aiQuotaService';
+import { passwordIssueMessage } from '../validators/authValidators';
 import { updateProfileSchema } from '../validators/profileValidators';
 
 // Obtener perfil de usuario autenticado
@@ -24,7 +25,10 @@ export const updateProfile = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
     const parsed = updateProfileSchema.safeParse(req.body);
-    if (!parsed.success) return sendError(res, 400, 'Datos de perfil inválidos', parsed.error.issues);
+    if (!parsed.success) {
+      const message = passwordIssueMessage(parsed.error.issues) ?? 'Datos de perfil inválidos';
+      return sendError(res, 400, message, parsed.error.issues);
+    }
     const result = await updateProfileService(userId, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Perfil actualizado correctamente', result.data);

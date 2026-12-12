@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { newPassword } from './authValidators';
 
 /**
- * PUT /api/profile. Solo comprueba tipos: no agrega reglas nuevas para no romper clientes publicados.
+ * PUT /api/profile. Sobre todo comprueba tipos; la contraseña nueva sigue la regla común (vacía = no se cambia).
  * La app manda `goals` como texto o como lista; los campos desconocidos (role, coachId...) se descartan.
  */
 export const updateProfileSchema = z.object({
   username: z.string().optional(),
   email: z.string().optional(),
-  password: z.string().optional(),
+  password: z.union([z.literal(''), newPassword]).optional(),
   oldPassword: z.string().optional(),
   bio: z.string().nullish(),
   goals: z.union([z.string(), z.array(z.string())]).nullish(),
