@@ -28,7 +28,8 @@ const dayInputSchema = z.object({
 
 export const createRoutineSchema = z.object({
   name: z.string().min(1),
-  couchId: z.string().optional(),
+  // couchId no se acepta aquí: las rutinas de coach se asignan solo vía /api/coaches.
+  // Zod descarta el campo si un cliente viejo lo envía.
   days: z.array(dayInputSchema).default([]),
 });
 

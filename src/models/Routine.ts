@@ -4,6 +4,10 @@ import { IDay } from './Day';
 export interface IRoutine {
   userId: Types.ObjectId;
   name: string;
+  /**
+   * Coach que asignó la rutina. El nombre es un typo histórico de `coachId`: se mantiene
+   * porque está en la base de datos y en el contrato de la API que usan las apps publicadas.
+   */
   couchId?: Types.ObjectId;
   coachMessage?: string;
   assignmentSeenAt?: Date;
