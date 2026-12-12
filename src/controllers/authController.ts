@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { forgotPasswordSchema, loginSchema, resetPasswordSchema } from '../validators/authValidators';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  passwordIssueMessage,
+  resetPasswordSchema,
+} from '../validators/authValidators';
 import { issueResetPassword, loginUser, updatePasswordWithResetToken, verifyAuthToken } from '../services/authService';
 
 export const login = async (req: Request, res: Response) => {
@@ -42,7 +47,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
 export const resetPassword = async (req: Request, res: Response) => {
   const parsed = resetPasswordSchema.safeParse(req.body);
-  if (!parsed.success) return sendError(res, 400, 'Token y contraseña son requeridos');
+  if (!parsed.success)
+    return sendError(res, 400, passwordIssueMessage(parsed.error.issues) ?? 'Token y contraseña son requeridos');
   const { token, password } = parsed.data;
   try {
     const result = await updatePasswordWithResetToken(token, password);

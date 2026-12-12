@@ -39,9 +39,10 @@ const router = Router();
  *                 type: string
  *               password:
  *                 type: string
+ *                 minLength: 8
  *     responses:
  *       400:
- *         description: Faltan nombre, correo o contraseña, o no son texto
+ *         description: Faltan nombre, correo o contraseña, no son texto, o la contraseña tiene menos de 8 caracteres
  *       201:
  *         description: Usuario creado
  *         content:

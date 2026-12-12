@@ -166,7 +166,7 @@ const swaggerOptions = {
           required: ['token', 'password'],
           properties: {
             token: { type: 'string', example: 'jwt-reset-token' },
-            password: { type: 'string', format: 'password', example: 'newPassword123' },
+            password: { type: 'string', format: 'password', minLength: 8, example: 'newPassword123' },
           },
         },
       },

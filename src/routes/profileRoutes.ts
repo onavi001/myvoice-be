@@ -36,6 +36,7 @@ router.use(requireAuth);
  *                 type: string
  *               password:
  *                 type: string
+ *                 description: Contraseña nueva (mínimo 8 caracteres); vacía no la cambia
  *               oldPassword:
  *                 type: string
  *               bio:
