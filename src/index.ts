@@ -72,6 +72,7 @@ const swaggerOptions = {
       { name: 'Videos', description: 'Búsqueda y CRUD de videos' },
       { name: 'App', description: 'Versión mínima y actual de la app móvil' },
       { name: 'Feedback', description: 'Comentarios y sugerencias de usuarios' },
+      { name: 'ChatBot', description: 'Coach IA conversacional' },
     ],
     servers: [
       { url: 'http://localhost:4000' }
