@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { getProfileService, updateProfileService } from '../services/profileService';
 import { getTrainingProfileService, upsertTrainingProfileService } from '../services/trainingProfileService';
+import { getAiUsageSummary } from '../services/aiQuotaService';
 
 // Obtener perfil de usuario autenticado
 export const getProfile = async (req: Request, res: Response) => {
@@ -50,5 +51,15 @@ export const updateTrainingProfile = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Perfil de entrenamiento guardado', result.data);
   } catch {
     return sendError(res, 500, 'Error al guardar perfil de entrenamiento');
+  }
+};
+
+export const getAiUsage = async (req: Request, res: Response) => {
+  const userId = req.userId;
+  if (!userId) return sendError(res, 401, 'No autenticado');
+  try {
+    return sendSuccess(res, 200, 'Uso de IA del mes', await getAiUsageSummary(userId));
+  } catch {
+    return sendError(res, 500, 'Error al obtener el uso de IA');
   }
 };
