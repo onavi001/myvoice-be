@@ -21,8 +21,14 @@ const router = Router();
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/AuthLoginResponse'
+ *       400:
+ *         description: Faltan el correo o la contraseña, o no son texto
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ErrorResponse'
  *       401:
- *         description: Credenciales inválidas
+ *         description: Correo o contraseña incorrectos (mismo mensaje en ambos casos)
  *         content:
  *           application/json:
  *             schema:

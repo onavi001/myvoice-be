@@ -89,3 +89,38 @@ describe('POST /api/coaches/accept', () => {
     expect(String((await User.findById(client._id).lean())!.coachId)).toBe(coach.id);
   });
 });
+
+describe('autenticación', () => {
+  it('login no acepta operadores en el correo', async () => {
+    await createUser('ana');
+    const res = await post('/api/auth/login', { email: { $ne: null }, password: 'secreta' });
+    expect(res.status).toBe(400);
+  });
+
+  it('login responde igual si el correo no existe o la contraseña es incorrecta', async () => {
+    await createUser('ana');
+    const unknown = await post('/api/auth/login', { email: 'nadie@x.y', password: 'secreta' });
+    const wrong = await post('/api/auth/login', { email: 'ana@x.y', password: 'otra' });
+    expect(unknown.status).toBe(401);
+    expect(wrong.status).toBe(401);
+    expect((await unknown.json()).message).toBe((await wrong.json()).message);
+  });
+
+  it('login correcto sigue funcionando', async () => {
+    await createUser('ana');
+    const res = await post('/api/auth/login', { email: 'ana@x.y', password: 'secreta' });
+    expect(res.status).toBe(200);
+  });
+
+  it('forgot-password no envía correos a usuarios elegidos por patrón', async () => {
+    await createUser('ana');
+    const res = await post('/api/auth/forgot-password', { email: { $regex: '^a' } });
+    expect(res.status).toBe(400);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('el registro rechaza cuerpos incompletos con 400', async () => {
+    const res = await post('/api/users', { username: 'x', email: 'x@x.y' });
+    expect(res.status).toBe(400);
+  });
+});
