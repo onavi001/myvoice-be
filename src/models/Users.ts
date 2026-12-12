@@ -15,6 +15,8 @@ export interface IUser extends Document {
   trainingProfile?: TrainingProfile;
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
+  /** Sube al cambiar la contraseña; los tokens con otra versión dejan de ser válidos. */
+  sessionVersion: number;
   createdAt: Date;
 }
 
@@ -43,6 +45,7 @@ const UserSchema: Schema = new Schema<IUser>({
   trainingProfile: { type: TrainingProfileSchema, default: undefined },
   resetPasswordToken: { type: String },
   resetPasswordExpires: { type: Date },
+  sessionVersion: { type: Number, default: 0, select: false },
   createdAt: { type: Date, default: Date.now },
 });
 

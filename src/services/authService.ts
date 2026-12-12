@@ -4,7 +4,12 @@ import jwt from 'jsonwebtoken';
 import User from '../models/Users';
 import { APP_URL, JWT_SECRET } from '../config';
 import { sendEmail } from '../utils/email';
-import { shouldRenewSessionToken, signSessionToken, verifySessionToken } from '../utils/sessionToken';
+import {
+  isSessionVersionCurrent,
+  shouldRenewSessionToken,
+  signSessionToken,
+  verifySessionToken,
+} from '../utils/sessionToken';
 
 type ServiceResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
@@ -13,13 +18,14 @@ export async function loginUser(
   password: string
 ): Promise<ServiceResult<{ token: string; user: unknown }>> {
   // Mismo mensaje si el correo no existe o la contraseña no coincide: no revela qué correos están registrados.
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email }).select('+sessionVersion');
   const isMatch = user ? await bcrypt.compare(password, user.password) : false;
   if (!user || !isMatch) return { ok: false, status: 401, message: 'Correo o contraseña incorrectos' };
 
   const token = signSessionToken(user);
   const safeUser = user.toObject();
   delete (safeUser as Partial<typeof safeUser>).password;
+  delete (safeUser as Partial<typeof safeUser>).sessionVersion;
   return { ok: true, data: { token, user: safeUser } };
 }
 
@@ -31,11 +37,15 @@ export async function verifyAuthToken(token: string): Promise<ServiceResult<{ us
   const payload = verifySessionToken(token);
   if (!payload) return { ok: false, status: 401, message: 'Token inválido' };
 
-  const user = await User.findById(payload.userId).select('-password').lean();
-  if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  const found = await User.findById(payload.userId).select('-password +sessionVersion').lean();
+  if (!found) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  const { sessionVersion, ...user } = found;
+  if (!isSessionVersionCurrent(payload, sessionVersion)) {
+    return { ok: false, status: 401, message: 'La sesión se cerró. Inicia sesión de nuevo.' };
+  }
 
   if (shouldRenewSessionToken(payload)) {
-    return { ok: true, data: { user, token: signSessionToken(user) } };
+    return { ok: true, data: { user, token: signSessionToken(found) } };
   }
   return { ok: true, data: { user } };
 }
@@ -77,10 +87,11 @@ export async function updatePasswordWithResetToken(token: string, password: stri
     _id: decoded.userId,
     resetPasswordToken: token,
     resetPasswordExpires: { $gt: Date.now() },
-  });
+  }).select('+sessionVersion');
   if (!user) return { ok: false, status: 400, message: 'Token inválido o expirado' };
 
   user.password = await bcrypt.hash(password, 10);
+  user.sessionVersion = (user.sessionVersion ?? 0) + 1; // cierra las sesiones abiertas
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();

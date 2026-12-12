@@ -6,12 +6,14 @@ export type SessionTokenPayload = {
   email: string;
   /** Ausente en tokens emitidos antes de introducir la expiración. */
   exp?: number;
+  /** Versión de sesión del usuario al emitir el token. Ausente en tokens anteriores: cuenta como 0. */
+  sv?: number;
 };
 
 type DecodedToken = SessionTokenPayload & { resetToken?: string };
 
-export function signSessionToken(user: { _id: unknown; email: string }): string {
-  return jwt.sign({ userId: String(user._id), email: user.email }, JWT_SECRET, {
+export function signSessionToken(user: { _id: unknown; email: string; sessionVersion?: number }): string {
+  return jwt.sign({ userId: String(user._id), email: user.email, sv: user.sessionVersion ?? 0 }, JWT_SECRET, {
     expiresIn: SESSION_TOKEN_TTL as SignOptions['expiresIn'],
   });
 }
@@ -36,4 +38,9 @@ export function shouldRenewSessionToken(payload: SessionTokenPayload, nowMs = Da
   if (typeof payload.exp !== 'number') return true;
   const secondsLeft = payload.exp - Math.floor(nowMs / 1000);
   return secondsLeft < SESSION_RENEW_THRESHOLD_SECONDS;
+}
+
+/** True si el token se emitió con la versión de sesión vigente del usuario. */
+export function isSessionVersionCurrent(payload: SessionTokenPayload, currentVersion: number | undefined): boolean {
+  return (payload.sv ?? 0) === (currentVersion ?? 0);
 }

@@ -1,21 +1,34 @@
 import { NextFunction, Request, Response } from 'express';
 import User from '../models/Users';
 import { sendError } from '../utils/apiResponse';
-import { verifySessionToken } from '../utils/sessionToken';
+import { isSessionVersionCurrent, verifySessionToken } from '../utils/sessionToken';
 
 function extractToken(req: Request): string | null {
   return req.headers.authorization?.split(' ')[1] || null;
 }
 
-export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+/**
+ * Valida el JWT y que la sesión siga vigente: cambiar la contraseña sube `sessionVersion`
+ * y cierra las sesiones emitidas antes. Cuesta una lectura por _id por petición.
+ */
+export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   const token = extractToken(req);
   if (!token) return sendError(res, 401, 'No autenticado');
 
   const payload = verifySessionToken(token);
   if (!payload) return sendError(res, 401, 'Token inválido o expirado');
 
-  req.userId = payload.userId;
-  next();
+  try {
+    const user = await User.findById(payload.userId).select('+sessionVersion').lean();
+    if (!user) return sendError(res, 401, 'Usuario no encontrado');
+    if (!isSessionVersionCurrent(payload, user.sessionVersion)) {
+      return sendError(res, 401, 'La sesión se cerró. Inicia sesión de nuevo.');
+    }
+    req.userId = payload.userId;
+    next();
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const requireRole =

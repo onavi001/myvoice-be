@@ -1,5 +1,7 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/Users';
+import { signSessionToken } from '../utils/sessionToken';
+import type { UpdateProfileInput } from '../validators/profileValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -13,18 +15,10 @@ export async function getProfileService(userId: string): Promise<ServiceResult<u
 
 export async function updateProfileService(
   userId: string,
-  payload: {
-    username?: string;
-    email?: string;
-    password?: string;
-    oldPassword?: string;
-    bio?: string;
-    goals?: string[];
-    notes?: string;
-  }
+  payload: UpdateProfileInput
 ): Promise<ServiceResult<unknown>> {
   const { username, email, password, oldPassword, bio, goals, notes } = payload;
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).select('+sessionVersion');
   if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
 
   if (email && email !== user.email) {
@@ -37,17 +31,21 @@ export async function updateProfileService(
     const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
     if (!isPasswordValid) return { ok: false, status: 400, message: 'La contraseña anterior es incorrecta' };
     user.password = await bcrypt.hash(password, 10);
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1; // cierra las demás sesiones
   }
 
   if (username) user.username = username;
   if (email) user.email = email;
-  if (bio !== undefined) user.bio = bio;
+  if (bio !== undefined) user.bio = bio ?? undefined;
   if (user.role === 'user') {
-    if (goals !== undefined) user.goals = goals;
-    if (notes !== undefined) user.notes = notes;
+    // Un texto se guarda como lista de un elemento, igual que hacía Mongoose al convertirlo.
+    if (goals !== undefined) user.goals = goals == null ? undefined : typeof goals === 'string' ? [goals] : goals;
+    if (notes !== undefined) user.notes = notes ?? undefined;
   }
 
   await user.save();
-  const { password: _password, ...userData } = user.toObject();
+  const { password: _password, sessionVersion: _sessionVersion, ...userData } = user.toObject();
+  // Al cambiar la contraseña, este dispositivo sigue conectado con un token nuevo.
+  if (password) return { ok: true, data: { ...userData, token: signSessionToken(user) } };
   return { ok: true, data: userData };
 }

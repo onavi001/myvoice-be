@@ -48,7 +48,13 @@ router.use(requireAuth);
  *                 type: string
  *     responses:
  *       200:
- *         description: Perfil actualizado
+ *         description: >
+ *           Perfil actualizado. Si cambió la contraseña, el servidor cierra las demás sesiones
+ *           y `data.token` trae un token nuevo para este dispositivo.
+ *       400:
+ *         description: Datos inválidos o contraseña anterior incorrecta
+ *       401:
+ *         description: Token inválido, expirado o sesión cerrada por un cambio de contraseña
  */
 
 /**

@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Routine from '../models/Routine';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { createRoutineSchema, updateRoutineSchema } from '../validators/routineValidators';
+import { createRoutineSchema, dayInputSchema, updateRoutineSchema } from '../validators/routineValidators';
 import {
   addDayWithExercises,
   canUserAccessRoutine,
@@ -289,7 +289,9 @@ export const addDayToRoutine = async (req: Request, res: Response) => {
     if (!(await canUserAccessRoutine(userId, routine))) {
       return sendError(res, 403, 'No autorizado');
     }
-    const { dayName, musclesWorked, warmupOptions, explanation, exercises } = req.body;
+    const parsed = dayInputSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'Datos de día inválidos', parsed.error.issues);
+    const { dayName, musclesWorked, warmupOptions, explanation, exercises } = parsed.data;
     const day = await addDayWithExercises({
       routineId,
       dayName,
