@@ -166,13 +166,14 @@ export async function acceptCoachRequestService(coachId: string, clientId: strin
   request.status = 'accepted';
   await request.save();
 
-  const user = await User.findById(clientId);
+  // El cliente es quien envió la solicitud, nunca el valor recibido.
+  const user = await User.findById(request.userId);
   if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
   user.coachId = coach._id;
   await user.save();
 
   await CoachRequest.updateMany(
-    { userId: clientId, status: 'pending', _id: { $ne: request._id } },
+    { userId: request.userId, status: 'pending', _id: { $ne: request._id } },
     { $set: { status: 'rejected' } }
   );
   return { ok: true, data: serializeClientForCoach(user) };

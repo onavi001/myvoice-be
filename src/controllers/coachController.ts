@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { bodyIdSchema } from '../validators/coachValidators';
 import {
   acceptCoachRequestService,
   assignClientRoutineService,
@@ -116,7 +117,9 @@ export const requestCoach = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const { id } = req.body;
+    const parsed = bodyIdSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'id inválido');
+    const { id } = parsed.data;
     const result = await requestCoachService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Solicitud enviada', result.data);
@@ -143,7 +146,9 @@ export const acceptCoachRequest = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const { id } = req.body;
+    const parsed = bodyIdSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'id inválido');
+    const { id } = parsed.data;
     const result = await acceptCoachRequestService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Solicitud aceptada correctamente', result.data);
@@ -157,7 +162,9 @@ export const rejectCoachRequest = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const { id } = req.body;
+    const parsed = bodyIdSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'id inválido');
+    const { id } = parsed.data;
     const result = await rejectCoachRequestService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Solicitud rechazada correctamente', result.data);
