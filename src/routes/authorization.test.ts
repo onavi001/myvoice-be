@@ -13,6 +13,7 @@ import Routine from '../models/Routine';
 import User from '../models/Users';
 import Video from '../models/Video'; // populate('videos') necesita el modelo registrado, como en el servidor real
 import { signSessionToken } from '../utils/sessionToken';
+import adminRoutes from './adminRoutes';
 import authRoutes from './authRoutes';
 import coachRoutes from './coachRoutes';
 import exerciseRoutes from './exerciseRoutes';
@@ -30,6 +31,7 @@ beforeAll(async () => {
   await mongoose.connect(mongo.getUri());
   const app = express();
   app.use(express.json());
+  app.use('/api/admin', adminRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/coaches', coachRoutes);
@@ -170,5 +172,47 @@ describe('PUT /api/exercises/:id', () => {
     }
     const saved = await Exercise.findById(exercise._id).lean();
     expect(saved!.videos.map(String)).toEqual([a.id, b.id]);
+  });
+});
+
+describe('PUT /api/admin/users/:id', () => {
+  const put = (id: string, body: unknown, token: string) =>
+    fetch(`${baseUrl}/api/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+
+  it('acepta los nombres que permite el registro (acentos, ñ, apóstrofos, cortos)', async () => {
+    const admin = await createUser('admin', 'admin');
+    const token = signSessionToken(admin);
+    for (const name of ['José Núñez', "D'Angelo", 'Al', 'María-José O.']) {
+      const target = await createUser(`t${Math.random().toString(36).slice(2, 8)}`);
+      const res = await put(target.id, { name, email: `${target.username}@correo.com`, role: 'coach' }, token);
+      expect(res.status, name).toBe(200);
+      expect(await User.findById(target._id).lean()).toMatchObject({ username: name, role: 'coach' });
+    }
+  });
+
+  it('sigue rechazando nombres vacíos o demasiado largos y roles inválidos', async () => {
+    const admin = await createUser('admin', 'admin');
+    const target = await createUser('ana');
+    const token = signSessionToken(admin);
+    for (const body of [
+      { name: '   ', email: 'ana@correo.com', role: 'user' },
+      { name: 'x'.repeat(81), email: 'ana@correo.com', role: 'user' },
+      { name: 'Ana', email: 'ana@correo.com', role: 'superadmin' },
+      { name: 'Ana', email: 'no-es-correo', role: 'user' },
+    ]) {
+      expect((await put(target.id, body, token)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect(await User.findById(target._id).lean()).toMatchObject({ username: 'ana', role: 'user' });
+  });
+
+  it('un usuario que no es admin no puede editar usuarios', async () => {
+    const user = await createUser('leo');
+    const target = await createUser('ana');
+    const res = await put(target.id, { name: 'Ana', email: 'ana@correo.com', role: 'admin' }, signSessionToken(user));
+    expect(res.status).toBe(403);
   });
 });
