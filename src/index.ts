@@ -128,6 +128,11 @@ const swaggerOptions = {
               type: 'object',
               properties: {
                 user: { $ref: '#/components/schemas/UserSummary' },
+                token: {
+                  type: 'string',
+                  description:
+                    'Solo presente cuando el token está por expirar o es legacy: el cliente debe reemplazar el suyo.',
+                },
               },
             },
             error: { type: 'null', example: null },

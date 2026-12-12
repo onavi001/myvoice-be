@@ -98,11 +98,10 @@ export const createRoutine = async (req: Request, res: Response) => {
     if (!parsed.success) {
       return sendError(res, 400, 'Datos de rutina inválidos', parsed.error.issues);
     }
-    const { name, days, couchId } = parsed.data;
+    const { name, days } = parsed.data;
 
     const routineId = await createRoutineWithRelations({
       userId,
-      couchId,
       name,
       days,
     });
