@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { addExerciseSchema } from '../validators/routineValidators';
 import {
   addExerciseToDayService,
   deleteDayService,
@@ -56,7 +57,9 @@ export const addExerciseToDay = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
   try {
-    const result = await addExerciseToDayService(userId, id, req.body);
+    const parsed = addExerciseSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
+    const result = await addExerciseToDayService(userId, id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Ejercicio creado correctamente', result.data);
   } catch (error) {

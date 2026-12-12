@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chatBotRequestSchema } from './chatBotValidators';
-import { createRoutineSchema } from './routineValidators';
+import { addExerciseSchema, createRoutineSchema } from './routineValidators';
 
 describe('createRoutineSchema', () => {
   it('descarta couchId enviado por el cliente', () => {
@@ -32,5 +32,18 @@ describe('chatBotRequestSchema', () => {
     const result = chatBotRequestSchema.safeParse(body);
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe(message);
+  });
+});
+
+describe('addExerciseSchema', () => {
+  it('acepta el cuerpo que manda la app y exige nombre', () => {
+    expect(addExerciseSchema.safeParse({ name: 'Press', sets: 3, reps: 10 }).success).toBe(true);
+    expect(addExerciseSchema.safeParse({ sets: 3 }).success).toBe(false);
+    expect(addExerciseSchema.safeParse({ name: 'Press', sets: -1 }).success).toBe(false);
+  });
+
+  it('descarta un _id enviado por el cliente', () => {
+    const parsed = addExerciseSchema.parse({ _id: '507f1f77bcf86cd799439011', name: 'Press' });
+    expect(parsed).not.toHaveProperty('_id');
   });
 });
