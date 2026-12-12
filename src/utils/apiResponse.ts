@@ -7,15 +7,9 @@ export const sendSuccess = <T>(res: Response, status: number, message: string, d
     error: null,
   });
 
-export const sendError = (
-  res: Response,
-  status: number,
-  message: string,
-  error?: unknown
-) =>
+export const sendError = (res: Response, status: number, message: string, error?: unknown) =>
   res.status(status).json({
     message,
     data: null,
     error: error ?? null,
   });
-

@@ -1,5 +1,5 @@
-import { Router } from "express";
-import { getAppVersion } from "../controllers/appController";
+import { Router } from 'express';
+import { getAppVersion } from '../controllers/appController';
 
 const router = Router();
 
@@ -22,6 +22,6 @@ const router = Router();
  *       400:
  *         description: Plataforma inválida
  */
-router.get("/version", getAppVersion);
+router.get('/version', getAppVersion);
 
 export default router;

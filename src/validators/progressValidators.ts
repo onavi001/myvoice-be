@@ -18,4 +18,3 @@ export const progressSchema = z.object({
 });
 
 export const progressUpdateSchema = progressSchema.partial();
-

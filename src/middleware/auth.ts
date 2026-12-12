@@ -26,7 +26,8 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
   }
 };
 
-export const requireRole = (...roles: Array<'admin' | 'coach' | 'user'>) =>
+export const requireRole =
+  (...roles: Array<'admin' | 'coach' | 'user'>) =>
   async (req: Request, res: Response, next: NextFunction) => {
     if (!req.userId) return sendError(res, 401, 'No autenticado');
     try {
@@ -41,4 +42,3 @@ export const requireRole = (...roles: Array<'admin' | 'coach' | 'user'>) =>
       next(error);
     }
   };
-

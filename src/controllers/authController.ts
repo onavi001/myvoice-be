@@ -1,11 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import {
-  issueResetPassword,
-  loginUser,
-  updatePasswordWithResetToken,
-  verifyAuthToken,
-} from '../services/authService';
+import { issueResetPassword, loginUser, updatePasswordWithResetToken, verifyAuthToken } from '../services/authService';
 
 export const login = async (req: Request, res: Response) => {
   const { email, password } = req.body;

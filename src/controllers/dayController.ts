@@ -1,6 +1,11 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { addExerciseToDayService, deleteDayService, resetDayProgressService, updateDayService } from '../services/dayService';
+import {
+  addExerciseToDayService,
+  deleteDayService,
+  resetDayProgressService,
+  updateDayService,
+} from '../services/dayService';
 
 // PUT /api/days/:id - Actualizar día
 export const updateDay = async (req: Request, res: Response) => {

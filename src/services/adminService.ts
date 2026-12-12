@@ -9,8 +9,18 @@ type ServiceResult<T> = ServiceOk<T> | ServiceError;
 
 const UserUpdateSchema = z
   .object({
-    name: z.string().min(3).max(50).regex(/^[a-zA-Z0-9\s-]+$/).optional(),
-    username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9\s-]+$/).optional(),
+    name: z
+      .string()
+      .min(3)
+      .max(50)
+      .regex(/^[a-zA-Z0-9\s-]+$/)
+      .optional(),
+    username: z
+      .string()
+      .min(3)
+      .max(50)
+      .regex(/^[a-zA-Z0-9\s-]+$/)
+      .optional(),
     email: z.string().email().max(100),
     role: z.enum(['user', 'coach', 'admin']),
   })

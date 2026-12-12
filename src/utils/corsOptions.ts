@@ -6,12 +6,10 @@ function normalizeOrigin(origin: string): string {
 }
 
 /** Vite y otros dev servers suelen usar localhost o 127.0.0.1 en cualquier puerto. */
-const LOCAL_DEV_ORIGIN =
-  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+const LOCAL_DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
 
 /** Netlify producción y previews del sitio. */
-const NETLIFY_ORIGIN =
-  /^https:\/\/([a-z0-9-]+--)?myvoice-fit\.netlify\.app$/i;
+const NETLIFY_ORIGIN = /^https:\/\/([a-z0-9-]+--)?myvoice-fit\.netlify\.app$/i;
 
 function buildAllowedOrigins(): Set<string> {
   const allowed = new Set<string>([

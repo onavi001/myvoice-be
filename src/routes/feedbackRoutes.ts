@@ -1,10 +1,6 @@
-import { Router } from "express";
-import {
-  getAdminFeedback,
-  getMyFeedback,
-  postFeedback,
-} from "../controllers/feedbackController";
-import { requireAuth, requireRole } from "../middleware/auth";
+import { Router } from 'express';
+import { getAdminFeedback, getMyFeedback, postFeedback } from '../controllers/feedbackController';
+import { requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 
@@ -31,8 +27,8 @@ router.use(requireAuth);
  *     security:
  *       - bearerAuth: []
  */
-router.post("/", postFeedback);
-router.get("/mine", getMyFeedback);
-router.get("/admin", requireRole("admin"), getAdminFeedback);
+router.post('/', postFeedback);
+router.get('/mine', getMyFeedback);
+router.get('/admin', requireRole('admin'), getAdminFeedback);
 
 export default router;

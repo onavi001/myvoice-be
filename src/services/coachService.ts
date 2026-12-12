@@ -32,7 +32,7 @@ function serializeCoachPublic(coach: {
       ? [coach.specialties]
       : undefined;
   return {
-    _id: String(coach._id ?? ""),
+    _id: String(coach._id ?? ''),
     username: coach.username,
     bio: coach.bio,
     specialties,
@@ -52,7 +52,7 @@ function serializeClientForCoach(client: {
   updatedAt?: Date;
 }) {
   return {
-    _id: String(client._id ?? ""),
+    _id: String(client._id ?? ''),
     username: client.username,
     bio: client.bio,
     goals: client.goals,
@@ -88,7 +88,10 @@ export async function requestCoachService(userId: string, coachId: string): Prom
   return { ok: true, data: { id: coachRequest._id } };
 }
 
-export async function requestCoachByCodeService(userId: string, rawCode: string): Promise<ServiceResult<{ id: unknown }>> {
+export async function requestCoachByCodeService(
+  userId: string,
+  rawCode: string
+): Promise<ServiceResult<{ id: unknown }>> {
   const code = normalizeCoachCode(rawCode);
   if (!code) return { ok: false, status: 400, message: 'Código inválido' };
 
@@ -168,7 +171,10 @@ export async function acceptCoachRequestService(coachId: string, clientId: strin
   user.coachId = coach._id;
   await user.save();
 
-  await CoachRequest.updateMany({ userId: clientId, status: 'pending', _id: { $ne: request._id } }, { $set: { status: 'rejected' } });
+  await CoachRequest.updateMany(
+    { userId: clientId, status: 'pending', _id: { $ne: request._id } },
+    { $set: { status: 'rejected' } }
+  );
   return { ok: true, data: serializeClientForCoach(user) };
 }
 
@@ -202,8 +208,13 @@ function mondayOfCurrentWeek(now = new Date()): Date {
 
 async function buildClientActivitySummaries(
   clientIds: mongoose.Types.ObjectId[]
-): Promise<Map<string, { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }>> {
-  const result = new Map<string, { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }>();
+): Promise<
+  Map<string, { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }>
+> {
+  const result = new Map<
+    string,
+    { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }
+  >();
   if (clientIds.length === 0) return result;
 
   const weekStart = mondayOfCurrentWeek();

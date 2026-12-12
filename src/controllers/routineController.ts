@@ -28,7 +28,6 @@ async function populateRoutineById(routineId: string) {
   });
 }
 
-
 // GET /api/routines - Listar rutinas del usuario o coach
 export const listRoutines = async (req: Request, res: Response) => {
   const userId = req.userId;

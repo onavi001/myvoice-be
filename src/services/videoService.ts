@@ -4,7 +4,9 @@ type ServiceError = { ok: false; status: number; message: string; details?: unkn
 type ServiceOk<T> = { ok: true; data: T };
 type ServiceResult<T> = ServiceOk<T> | ServiceError;
 
-export async function searchVideosService(exerciseName: string): Promise<ServiceResult<Array<{ url: string; isCurrent: boolean }>>> {
+export async function searchVideosService(
+  exerciseName: string
+): Promise<ServiceResult<Array<{ url: string; isCurrent: boolean }>>> {
   const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY || '';
   if (!YOUTUBE_API_KEY) return { ok: false, status: 500, message: 'Falta configurar YOUTUBE_API_KEY en el backend' };
 
@@ -22,14 +24,19 @@ export async function searchVideosService(exerciseName: string): Promise<Service
   const data = await response.json();
   if (!data.items || data.items.length === 0) return { ok: true, data: [] };
 
-  const videoUrls = data.items.map((item: { id: { videoId: string } }) => `https://www.youtube.com/embed/${item.id.videoId}`);
+  const videoUrls = data.items.map(
+    (item: { id: { videoId: string } }) => `https://www.youtube.com/embed/${item.id.videoId}`
+  );
   return {
     ok: true,
     data: videoUrls.map((url: string, idx: number) => ({ url, isCurrent: idx === 0 })),
   };
 }
 
-export async function createVideoService(input: { url?: string; isCurrent?: boolean }): Promise<ServiceResult<unknown>> {
+export async function createVideoService(input: {
+  url?: string;
+  isCurrent?: boolean;
+}): Promise<ServiceResult<unknown>> {
   const { url, isCurrent } = input;
   if (!url) return { ok: false, status: 400, message: 'URL es requerida' };
   const video = new Video({ url, isCurrent });

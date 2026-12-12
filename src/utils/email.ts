@@ -1,5 +1,5 @@
-import nodemailer from "nodemailer";
-import { EMAIL_USER, EMAIL_PASS } from "../config";
+import nodemailer from 'nodemailer';
+import { EMAIL_USER, EMAIL_PASS } from '../config';
 
 interface EmailOptions {
   to: string;
@@ -9,7 +9,7 @@ interface EmailOptions {
 
 export async function sendEmail({ to, subject, html }: EmailOptions) {
   const transporter = nodemailer.createTransport({
-    service: "gmail",
+    service: 'gmail',
     auth: {
       user: EMAIL_USER,
       pass: EMAIL_PASS,

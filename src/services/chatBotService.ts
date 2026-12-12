@@ -5,8 +5,7 @@ import { requestGroqText } from './groqService';
 
 export const MAX_PROMPT_LENGTH = 500;
 const MAX_HISTORY_ITEMS = 3;
-const FALLBACK_REPLY =
-  'No pude generar una respuesta en este momento. Intenta de nuevo en unos segundos.';
+const FALLBACK_REPLY = 'No pude generar una respuesta en este momento. Intenta de nuevo en unos segundos.';
 
 type ChatHistoryItem = {
   query: string;

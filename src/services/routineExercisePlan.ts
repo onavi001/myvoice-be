@@ -58,8 +58,7 @@ export function buildSessionExercisePlan(input: SessionPlanInput): SessionPlanRe
   const bmi = computeBmi(input.heightCm, input.weightKg);
   const bmiCategory = getBmiCategory(bmi);
 
-  let minutesPerExercise =
-    input.goal === 'fuerza' ? 14 : input.goal === 'resistencia' ? 9 : 11;
+  let minutesPerExercise = input.goal === 'fuerza' ? 14 : input.goal === 'resistencia' ? 9 : 11;
 
   if (input.level === 'principiante') minutesPerExercise += 2;
   else if (input.level === 'avanzado') minutesPerExercise -= 1;
@@ -71,11 +70,7 @@ export function buildSessionExercisePlan(input: SessionPlanInput): SessionPlanRe
   else if (bmiCategory === 'sobrepeso') minutesPerExercise += 1;
   else if (bmiCategory === 'bajo_peso' && input.level === 'principiante') minutesPerExercise += 1;
 
-  if (
-    input.sessionDurationMin >= 90 &&
-    input.goal !== 'fuerza' &&
-    input.level !== 'principiante'
-  ) {
+  if (input.sessionDurationMin >= 90 && input.goal !== 'fuerza' && input.level !== 'principiante') {
     minutesPerExercise -= 1;
   }
   if (input.sessionDurationMin >= 150 && input.goal === 'resistencia') {
@@ -93,14 +88,12 @@ export function buildSessionExercisePlan(input: SessionPlanInput): SessionPlanRe
     count = Math.max(count, resistFloor);
     count = Math.min(count, 8);
   } else {
-    const hypoFloor =
-      input.level === 'principiante' ? 3 : input.sessionDurationMin >= 60 ? 4 : 3;
+    const hypoFloor = input.level === 'principiante' ? 3 : input.sessionDurationMin >= 60 ? 4 : 3;
     count = Math.max(count, hypoFloor);
   }
 
   if (input.level === 'principiante') {
-    const beginnerCap =
-      input.sessionDurationMin <= 45 ? 3 : input.sessionDurationMin <= 75 ? 4 : 5;
+    const beginnerCap = input.sessionDurationMin <= 45 ? 3 : input.sessionDurationMin <= 75 ? 4 : 5;
     count = Math.min(count, beginnerCap);
   }
 

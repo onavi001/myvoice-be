@@ -38,4 +38,3 @@ export const updateRoutineSchema = z.object({
     days: z.array(dayInputSchema),
   }),
 });
-
