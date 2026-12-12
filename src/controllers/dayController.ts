@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { addExerciseSchema } from '../validators/routineValidators';
+import { addExerciseSchema, renameDaySchema } from '../validators/routineValidators';
 import {
   addExerciseToDayService,
   deleteDayService,
@@ -14,8 +14,9 @@ export const updateDay = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
   try {
-    const { dayName } = req.body;
-    const result = await updateDayService(userId, id, dayName);
+    const parsed = renameDaySchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'Nombre de día inválido', parsed.error.issues);
+    const result = await updateDayService(userId, id, parsed.data.dayName);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Día actualizado correctamente', result.data);
   } catch (error) {

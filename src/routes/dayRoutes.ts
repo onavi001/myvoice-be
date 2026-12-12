@@ -26,6 +26,8 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Día actualizado
+ *       400:
+ *         description: dayName ausente o no es texto
  */
 
 router.put('/:id', updateDay);

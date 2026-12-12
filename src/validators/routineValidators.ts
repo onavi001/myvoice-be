@@ -27,7 +27,7 @@ export type AddExerciseInput = z.infer<typeof addExerciseSchema>;
  */
 export const updateExerciseSchema = exerciseInputSchema.omit({ _id: true }).partial();
 
-const dayInputSchema = z.object({
+export const dayInputSchema = z.object({
   _id: z.string().optional(),
   dayName: z.string().min(1),
   musclesWorked: z.array(z.string()).default([]),
@@ -49,3 +49,6 @@ export const updateRoutineSchema = z.object({
     days: z.array(dayInputSchema),
   }),
 });
+
+/** PUT /api/days/:id */
+export const renameDaySchema = z.object({ dayName: z.string() });

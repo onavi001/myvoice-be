@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chatBotRequestSchema } from './chatBotValidators';
-import { addExerciseSchema, createRoutineSchema } from './routineValidators';
+import { addExerciseSchema, createRoutineSchema, dayInputSchema, renameDaySchema } from './routineValidators';
+import { updateProfileSchema } from './profileValidators';
 
 describe('createRoutineSchema', () => {
   it('descarta couchId enviado por el cliente', () => {
@@ -45,5 +46,28 @@ describe('addExerciseSchema', () => {
   it('descarta un _id enviado por el cliente', () => {
     const parsed = addExerciseSchema.parse({ _id: '507f1f77bcf86cd799439011', name: 'Press' });
     expect(parsed).not.toHaveProperty('_id');
+  });
+});
+
+describe('updateProfileSchema', () => {
+  it('acepta goals como texto o lista y descarta role y coachId', () => {
+    expect(updateProfileSchema.parse({ goals: 'fuerza' }).goals).toBe('fuerza');
+    expect(updateProfileSchema.parse({ goals: ['a', 'b'] }).goals).toEqual(['a', 'b']);
+    const parsed = updateProfileSchema.parse({ bio: 'hola', role: 'admin', coachId: 'x' });
+    expect(parsed).toEqual({ bio: 'hola' });
+  });
+
+  it('rechaza objetos donde se espera texto', () => {
+    expect(updateProfileSchema.safeParse({ email: { $ne: null } }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ username: 42 }).success).toBe(false);
+  });
+});
+
+describe('renameDaySchema y dayInputSchema', () => {
+  it('exigen dayName de texto', () => {
+    expect(renameDaySchema.safeParse({ dayName: 'Pierna' }).success).toBe(true);
+    expect(renameDaySchema.safeParse({ dayName: { $set: 1 } }).success).toBe(false);
+    expect(dayInputSchema.safeParse({ dayName: 'Pierna' }).success).toBe(true);
+    expect(dayInputSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/Users';
 import { signSessionToken } from '../utils/sessionToken';
+import type { UpdateProfileInput } from '../validators/profileValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -14,15 +15,7 @@ export async function getProfileService(userId: string): Promise<ServiceResult<u
 
 export async function updateProfileService(
   userId: string,
-  payload: {
-    username?: string;
-    email?: string;
-    password?: string;
-    oldPassword?: string;
-    bio?: string;
-    goals?: string[];
-    notes?: string;
-  }
+  payload: UpdateProfileInput
 ): Promise<ServiceResult<unknown>> {
   const { username, email, password, oldPassword, bio, goals, notes } = payload;
   const user = await User.findById(userId).select('+sessionVersion');
@@ -43,10 +36,11 @@ export async function updateProfileService(
 
   if (username) user.username = username;
   if (email) user.email = email;
-  if (bio !== undefined) user.bio = bio;
+  if (bio !== undefined) user.bio = bio ?? undefined;
   if (user.role === 'user') {
-    if (goals !== undefined) user.goals = goals;
-    if (notes !== undefined) user.notes = notes;
+    // Un texto se guarda como lista de un elemento, igual que hacía Mongoose al convertirlo.
+    if (goals !== undefined) user.goals = goals == null ? undefined : typeof goals === 'string' ? [goals] : goals;
+    if (notes !== undefined) user.notes = notes ?? undefined;
   }
 
   await user.save();

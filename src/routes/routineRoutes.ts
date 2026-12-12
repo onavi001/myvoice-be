@@ -76,6 +76,8 @@ router.use(requireAuth);
  *     responses:
  *       201:
  *         description: Día agregado
+ *       400:
+ *         description: Datos de día inválidos (dayName es obligatorio)
  */
 
 router.get('/', listRoutines);
