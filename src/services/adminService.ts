@@ -161,8 +161,10 @@ export async function approveCoachRequestService(adminId: string, requestId: str
   if (!request) return { ok: false, status: 404, message: 'Solicitud no encontrada' };
   request.status = 'approved';
   await request.save();
-  await User.findByIdAndUpdate(request.userId, { $set: { role: 'coach' } });
-  await ensureCoachCode(request.userId.toString());
+  // Solo asciende a quien sigue siendo usuario: aprobar una solicitud antigua no debe degradar a un admin.
+  await User.updateOne({ _id: request.userId, role: 'user' }, { $set: { role: 'coach' } });
+  const requester = await User.findById(request.userId).select('role').lean();
+  if (requester?.role === 'coach') await ensureCoachCode(request.userId.toString());
   const populated = await AdminCoachRequest.findById(request._id).populate('userId', '_id username email role');
   return { ok: true, data: populated };
 }

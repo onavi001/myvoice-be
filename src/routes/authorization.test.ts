@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import AdminCoachRequest from '../models/AdminCoachRequest';
 import CoachRequest from '../models/CoachRequest';
 import Day from '../models/Day';
 import Exercise from '../models/Exercise';
@@ -51,6 +52,7 @@ beforeEach(async () => {
   await Promise.all([
     User.deleteMany({}),
     CoachRequest.deleteMany({}),
+    AdminCoachRequest.deleteMany({}),
     Routine.deleteMany({}),
     Day.deleteMany({}),
     Exercise.deleteMany({}),
@@ -267,5 +269,27 @@ describe('PUT /api/admin/users/:id', () => {
     const roles = await Promise.all([a, b].map(async (u) => (await User.findById(u._id).lean())!.role));
     expect(roles).toEqual(statuses.map((st) => (st === 200 ? 'user' : 'admin')));
     expect(await User.countDocuments({ role: 'admin' })).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('POST /api/admin/coach-requests/:id/approve', () => {
+  it('aprueba y asciende a un usuario, pero no degrada a quien ya es admin', async () => {
+    const admin = await createUser('admin', 'admin');
+    const token = signSessionToken(admin);
+    const ana = await createUser('ana');
+    const leo = await createUser('leo');
+    const forAna = await AdminCoachRequest.create({ userId: ana._id, message: 'Soy entrenadora', status: 'pending' });
+    // Leo pidió ser coach y después lo hicieron admin.
+    const forLeo = await AdminCoachRequest.create({ userId: leo._id, message: 'Quiero entrenar', status: 'pending' });
+    await User.updateOne({ _id: leo._id }, { $set: { role: 'admin' } });
+
+    expect((await post(`/api/admin/coach-requests/${forAna.id}/approve`, {}, token)).status).toBe(200);
+    expect((await post(`/api/admin/coach-requests/${forLeo.id}/approve`, {}, token)).status).toBe(200);
+
+    const [savedAna, savedLeo] = await Promise.all([User.findById(ana._id).lean(), User.findById(leo._id).lean()]);
+    expect(savedAna).toMatchObject({ role: 'coach' });
+    expect(savedAna!.coachCode).toBeTruthy();
+    expect(savedLeo).toMatchObject({ role: 'admin' });
+    expect(savedLeo!.coachCode).toBeUndefined();
   });
 });
