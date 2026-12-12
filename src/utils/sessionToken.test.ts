@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
-import { shouldRenewSessionToken, signSessionToken, verifySessionToken } from './sessionToken';
+import { isSessionVersionCurrent, shouldRenewSessionToken, signSessionToken, verifySessionToken } from './sessionToken';
 
 const SECRET = 'test-secret';
 const user = { _id: '507f1f77bcf86cd799439011', email: 'user@example.com' };
@@ -62,5 +62,19 @@ describe('shouldRenewSessionToken', () => {
   it('no renueva si quedan 7 días o más', () => {
     expect(shouldRenewSessionToken({ userId: 'u', email: 'e', exp: nowSec + 7 * DAY }, now)).toBe(false);
     expect(shouldRenewSessionToken({ userId: 'u', email: 'e', exp: nowSec + 29 * DAY }, now)).toBe(false);
+  });
+});
+
+describe('versión de sesión', () => {
+  it('el token lleva la versión de sesión del usuario (0 por defecto)', () => {
+    expect((jwt.verify(signSessionToken(user), SECRET) as jwt.JwtPayload).sv).toBe(0);
+    expect((jwt.verify(signSessionToken({ ...user, sessionVersion: 3 }), SECRET) as jwt.JwtPayload).sv).toBe(3);
+  });
+
+  it('un token sin sv equivale a la versión 0', () => {
+    expect(isSessionVersionCurrent({ userId: 'u', email: 'e' }, undefined)).toBe(true);
+    expect(isSessionVersionCurrent({ userId: 'u', email: 'e' }, 0)).toBe(true);
+    expect(isSessionVersionCurrent({ userId: 'u', email: 'e' }, 1)).toBe(false);
+    expect(isSessionVersionCurrent({ userId: 'u', email: 'e', sv: 2 }, 2)).toBe(true);
   });
 });
