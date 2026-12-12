@@ -124,3 +124,22 @@ describe('autenticación', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('PUT /api/exercises/:id', () => {
+  it('ignora campos desconocidos y operadores, y acepta el cuerpo que manda la app', async () => {
+    const user = await createUser('ana');
+    const exercise = await Exercise.create({ name: 'Press', sets: 3, reps: 10 });
+    const day = await Day.create({ dayName: 'Día', exercises: [exercise._id] });
+    await Routine.create({ userId: user._id, name: 'R', days: [day._id] });
+
+    const res = await fetch(`${baseUrl}/api/exercises/${exercise.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${signSessionToken(user)}` },
+      body: JSON.stringify({ _id: exercise.id, __v: 0, name: 'Press banca', sets: 4, videos: [], $unset: { name: 1 } }),
+    });
+
+    expect(res.status).toBe(200);
+    const saved = await Exercise.findById(exercise._id).lean();
+    expect(saved).toMatchObject({ name: 'Press banca', sets: 4 });
+  });
+});

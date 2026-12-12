@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { updateExerciseSchema } from '../validators/routineValidators';
 import { deleteExerciseService, generateExercisesService, updateExerciseService } from '../services/exerciseService';
 import { generateExercisesSchema } from '../validators/exerciseValidators';
 
@@ -9,7 +10,9 @@ export const updateExercise = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
   try {
-    const result = await updateExerciseService(userId, id, req.body);
+    const parsed = updateExerciseSchema.safeParse(req.body);
+    if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
+    const result = await updateExerciseService(userId, id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Ejercicio actualizado correctamente', result.data);
   } catch (error) {
