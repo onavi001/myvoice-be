@@ -186,9 +186,17 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 
   routine.name = name ?? routine.name;
 
+  // Solo se reutilizan días y ejercicios que ya pertenecen a esta rutina. Un _id ajeno se trata como
+  // elemento nuevo; si no, cualquiera con el id de un día o ejercicio de otro usuario podría editarlo.
+  const ownDays = await Day.find({ _id: { $in: routine.days as unknown as mongoose.Types.ObjectId[] } });
+  const ownDayById = new Map(ownDays.map((day) => [day._id.toString(), day]));
+  const ownExerciseIds = new Set(
+    ownDays.flatMap((day) => (day.exercises as unknown as mongoose.Types.ObjectId[]).map((id) => id.toString()))
+  );
+
   const nextDayIds: mongoose.Types.ObjectId[] = [];
   for (const incomingDay of days) {
-    let dayDoc = incomingDay._id ? await Day.findById(incomingDay._id) : null;
+    let dayDoc = (incomingDay._id && ownDayById.get(incomingDay._id)) || null;
 
     if (!dayDoc) {
       dayDoc = new Day({
@@ -207,7 +215,8 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 
     const nextExerciseIds: mongoose.Types.ObjectId[] = [];
     for (const incomingExercise of incomingDay.exercises || []) {
-      let exerciseDoc = incomingExercise._id ? await Exercise.findById(incomingExercise._id) : null;
+      const isOwnExercise = Boolean(incomingExercise._id && ownExerciseIds.has(incomingExercise._id));
+      let exerciseDoc = isOwnExercise ? await Exercise.findById(incomingExercise._id) : null;
       if (!exerciseDoc) {
         exerciseDoc = new Exercise({
           name: incomingExercise.name || 'Ejercicio',
@@ -225,7 +234,8 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
           videos: incomingExercise.videos || [],
         });
       } else {
-        Object.assign(exerciseDoc, incomingExercise);
+        const { _id: _ignoredId, ...changes } = incomingExercise;
+        Object.assign(exerciseDoc, changes);
       }
       await exerciseDoc.save();
       nextExerciseIds.push(exerciseDoc._id as mongoose.Types.ObjectId);
