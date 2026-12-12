@@ -7,6 +7,8 @@ type ServiceError = { ok: false; status: number; message: string; details?: unkn
 type ServiceOk<T> = { ok: true; data: T };
 type ServiceResult<T> = ServiceOk<T> | ServiceError;
 
+const LAST_ADMIN_MESSAGE = 'No se puede quitar el rol al último administrador';
+
 // Mismas reglas de nombre que el registro: un usuario con acentos, ñ o un nombre corto debe poder editarse.
 const userName = z
   .string()
@@ -73,12 +75,24 @@ export async function updateUserService(
   const existingUser = await User.findOne({ email, _id: { $ne: targetUserId } });
   if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };
 
+  // Sin ningún admin nadie podría volver a administrar la app (ni devolver el rol).
+  const removesAdmin = targetUser.role === 'admin' && role !== 'admin';
+  if (removesAdmin && (await User.countDocuments({ role: 'admin', _id: { $ne: targetUserId } })) === 0) {
+    return { ok: false, status: 409, message: LAST_ADMIN_MESSAGE };
+  }
+
   const updatedUser = await User.findByIdAndUpdate(
     targetUserId,
     { username: name, email, role },
     { new: true, select: '_id username email role' }
   );
   if (!updatedUser) return { ok: false, status: 500, message: 'Error al actualizar usuario' };
+
+  // Dos admins quitándose el rol a la vez pasarían la comprobación anterior: si no quedó ninguno, se revierte.
+  if (removesAdmin && (await User.countDocuments({ role: 'admin' })) === 0) {
+    await User.updateOne({ _id: targetUserId }, { $set: { role: 'admin' } });
+    return { ok: false, status: 409, message: LAST_ADMIN_MESSAGE };
+  }
 
   if (role === 'coach') {
     await ensureCoachCode(targetUserId);

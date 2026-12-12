@@ -215,4 +215,57 @@ describe('PUT /api/admin/users/:id', () => {
     const res = await put(target.id, { name: 'Ana', email: 'ana@correo.com', role: 'admin' }, signSessionToken(user));
     expect(res.status).toBe(403);
   });
+
+  it('no deja quitar el rol al último administrador, ni a sí mismo', async () => {
+    const admin = await createUser('admin', 'admin');
+    const token = signSessionToken(admin);
+    for (const role of ['user', 'coach']) {
+      const res = await put(admin.id, { name: 'admin', email: 'admin@correo.com', role }, token);
+      expect(res.status, role).toBe(409);
+      expect(((await res.json()) as { message: string }).message).toBe(
+        'No se puede quitar el rol al último administrador'
+      );
+    }
+    expect(await User.findById(admin._id).lean()).toMatchObject({ role: 'admin', email: 'admin@x.y' });
+
+    // Editar sus otros datos sigue funcionando.
+    expect((await put(admin.id, { name: 'Admin 2', email: 'admin@correo.com', role: 'admin' }, token)).status).toBe(
+      200
+    );
+  });
+
+  it('con otro administrador sí se puede quitar el rol, también a uno mismo', async () => {
+    const admin = await createUser('admin', 'admin');
+    const other = await createUser('otro', 'admin');
+    const res = await put(
+      admin.id,
+      { name: 'admin', email: 'admin@correo.com', role: 'user' },
+      signSessionToken(admin)
+    );
+    expect(res.status).toBe(200);
+    expect(await User.findById(admin._id).lean()).toMatchObject({ role: 'user' });
+    // Ahora "otro" es el último: no puede quitarse el rol.
+    const last = await put(
+      other.id,
+      { name: 'otro', email: 'otro@correo.com', role: 'coach' },
+      signSessionToken(other)
+    );
+    expect(last.status).toBe(409);
+  });
+
+  it('dos administradores quitándose el rol a la vez dejan al menos uno', async () => {
+    // En la carrera puede ganar uno o rechazarse ambos (409, pueden reintentar); nunca quedarse sin admin.
+    const a = await createUser('ana', 'admin');
+    const b = await createUser('bea', 'admin');
+    const results = await Promise.all([
+      put(a.id, { name: 'ana', email: 'ana@correo.com', role: 'user' }, signSessionToken(a)),
+      put(b.id, { name: 'bea', email: 'bea@correo.com', role: 'user' }, signSessionToken(b)),
+    ]);
+    const statuses = results.map((r) => r.status);
+    expect(statuses.every((st) => st === 200 || st === 409)).toBe(true);
+    expect(statuses).not.toEqual([200, 200]);
+    const roles = await Promise.all([a, b].map(async (u) => (await User.findById(u._id).lean())!.role));
+    expect(roles).toEqual(statuses.map((st) => (st === 200 ? 'user' : 'admin')));
+    expect(await User.countDocuments({ role: 'admin' })).toBeGreaterThanOrEqual(1);
+  });
 });
