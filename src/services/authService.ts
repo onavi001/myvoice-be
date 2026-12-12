@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/Users';
 import { APP_URL, JWT_SECRET } from '../config';
 import { sendEmail } from '../utils/email';
+import { shouldRenewSessionToken, signSessionToken, verifySessionToken } from '../utils/sessionToken';
 
 type ServiceResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
 
@@ -17,22 +18,27 @@ export async function loginUser(
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) return { ok: false, status: 401, message: 'Credenciales inválidas' };
 
-  // Token de sesión sin expiración para persistencia indefinida.
-  const token = jwt.sign({ userId: user._id, email: user.email }, JWT_SECRET);
+  const token = signSessionToken(user);
   const safeUser = user.toObject();
   delete (safeUser as Partial<typeof safeUser>).password;
   return { ok: true, data: { token, user: safeUser } };
 }
 
-export async function verifyAuthToken(token: string): Promise<ServiceResult<{ user: unknown }>> {
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; email: string };
-    const user = await User.findById(decoded.userId).select('-password').lean();
-    if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
-    return { ok: true, data: { user } };
-  } catch {
-    return { ok: false, status: 401, message: 'Token inválido' };
+/**
+ * Verifica la sesión y, si el token está por expirar (o es legacy sin expiración),
+ * devuelve uno nuevo en `token` para que el cliente lo reemplace.
+ */
+export async function verifyAuthToken(token: string): Promise<ServiceResult<{ user: unknown; token?: string }>> {
+  const payload = verifySessionToken(token);
+  if (!payload) return { ok: false, status: 401, message: 'Token inválido' };
+
+  const user = await User.findById(payload.userId).select('-password').lean();
+  if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+
+  if (shouldRenewSessionToken(payload)) {
+    return { ok: true, data: { user, token: signSessionToken(user) } };
   }
+  return { ok: true, data: { user } };
 }
 
 export async function issueResetPassword(email: string): Promise<ServiceResult<null>> {

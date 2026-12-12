@@ -19,6 +19,12 @@ export const API_RATE_LIMIT_WINDOW_MS = process.env.API_RATE_LIMIT_WINDOW_MS
   ? Number(process.env.API_RATE_LIMIT_WINDOW_MS)
   : 15 * 60 * 1000;
 export const API_RATE_LIMIT_MAX = process.env.API_RATE_LIMIT_MAX ? Number(process.env.API_RATE_LIMIT_MAX) : 500;
+/** Vida del JWT de sesión (formato de jsonwebtoken, p. ej. '30d'). */
+export const SESSION_TOKEN_TTL = process.env.SESSION_TOKEN_TTL || '30d';
+/** Si al token le queda menos que esto, /api/auth/verify devuelve uno nuevo. */
+export const SESSION_RENEW_THRESHOLD_SECONDS = process.env.SESSION_RENEW_THRESHOLD_SECONDS
+  ? Number(process.env.SESSION_RENEW_THRESHOLD_SECONDS)
+  : 7 * 24 * 60 * 60;
 export const AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX ? Number(process.env.AUTH_RATE_LIMIT_MAX) : 40;
 
 if (!JWT_SECRET) {
