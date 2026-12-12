@@ -1,0 +1,271 @@
+// Lado del coach: sus clientes, su actividad, sus rutinas y progreso, asignaciones y desvinculación.
+import mongoose from 'mongoose';
+import Progress from '../models/Progress';
+import Routine from '../models/Routine';
+import User from '../models/Users';
+import { COACH_ASSIGNMENT_MESSAGE_MAX } from '../config/coach';
+import { listProgressService } from './progressService';
+import { createRoutineWithRelations } from './routineService';
+import { CLIENT_PROFILE_SELECT, serializeClientForCoach } from './coachSerializers';
+import type { ServiceResult } from './serviceResult';
+
+function localDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function mondayOfCurrentWeek(now = new Date()): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+async function buildClientActivitySummaries(
+  clientIds: mongoose.Types.ObjectId[]
+): Promise<
+  Map<string, { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }>
+> {
+  const result = new Map<
+    string,
+    { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }
+  >();
+  if (clientIds.length === 0) return result;
+
+  const weekStart = mondayOfCurrentWeek();
+  const [latestSessions, weekEntries] = await Promise.all([
+    Progress.aggregate<{ _id: mongoose.Types.ObjectId; lastSessionAt: Date }>([
+      { $match: { userId: { $in: clientIds }, completed: true } },
+      { $sort: { date: -1 } },
+      { $group: { _id: '$userId', lastSessionAt: { $first: '$date' } } },
+    ]),
+    Progress.find({
+      userId: { $in: clientIds },
+      completed: true,
+      date: { $gte: weekStart },
+    })
+      .select('userId date')
+      .lean(),
+  ]);
+
+  const weekDaysByClient = new Map<string, Set<string>>();
+  for (const entry of weekEntries) {
+    const clientKey = entry.userId.toString();
+    if (!weekDaysByClient.has(clientKey)) weekDaysByClient.set(clientKey, new Set());
+    weekDaysByClient.get(clientKey)!.add(localDateKey(new Date(entry.date)));
+  }
+
+  const now = Date.now();
+  for (const row of latestSessions) {
+    const clientKey = row._id.toString();
+    const lastSessionAt = new Date(row.lastSessionAt).toISOString();
+    const daysSinceLastSession = Math.floor((now - new Date(row.lastSessionAt).getTime()) / 86400000);
+    result.set(clientKey, {
+      lastSessionAt,
+      daysSinceLastSession,
+      weekTrainingDays: weekDaysByClient.get(clientKey)?.size ?? 0,
+    });
+  }
+
+  for (const clientId of clientIds) {
+    const clientKey = clientId.toString();
+    if (!result.has(clientKey)) {
+      result.set(clientKey, { lastSessionAt: null, daysSinceLastSession: null, weekTrainingDays: 0 });
+    }
+  }
+
+  return result;
+}
+
+export async function listClientsService(coachId: string): Promise<ServiceResult<unknown[]>> {
+  const clients = await User.find({ coachId }).select(CLIENT_PROFILE_SELECT).lean();
+  const clientIds = clients.map((c) => c._id);
+  const activityByClient = await buildClientActivitySummaries(clientIds);
+
+  const enriched = await Promise.all(
+    clients.map(async (client) => {
+      const assignedRoutineCount = await Routine.countDocuments({
+        userId: client._id,
+        couchId: coachId,
+      });
+      const clientKey = client._id.toString();
+      return {
+        ...serializeClientForCoach(client),
+        assignedRoutineCount,
+        activity: activityByClient.get(clientKey) ?? {
+          lastSessionAt: null,
+          daysSinceLastSession: null,
+          weekTrainingDays: 0,
+        },
+      };
+    })
+  );
+  return { ok: true, data: enriched };
+}
+
+export async function getClientProfileService(coachId: string, clientId: string): Promise<ServiceResult<unknown>> {
+  const client = await User.findOne({ _id: clientId, coachId }).select(CLIENT_PROFILE_SELECT).lean();
+  if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  return { ok: true, data: serializeClientForCoach(client) };
+}
+
+export async function updateClientProfileService(
+  coachId: string,
+  clientId: string,
+  updates: { goals?: unknown; notes?: string }
+): Promise<ServiceResult<unknown>> {
+  const client = await User.findOne({ _id: clientId, coachId });
+  if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  if (updates.goals !== undefined) {
+    if (typeof updates.goals === 'string') {
+      client.goals = updates.goals
+        .split(',')
+        .map((g) => g.trim())
+        .filter(Boolean);
+    } else if (Array.isArray(updates.goals)) {
+      client.goals = updates.goals.map(String);
+    }
+  }
+  if (updates.notes !== undefined) client.notes = updates.notes;
+  await client.save();
+  const serialized = await User.findById(client._id).select(CLIENT_PROFILE_SELECT).lean();
+  if (!serialized) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  return { ok: true, data: serializeClientForCoach(serialized) };
+}
+
+export async function listClientRoutinesService(coachId: string, clientId: string): Promise<ServiceResult<unknown[]>> {
+  const client = await User.findOne({ _id: clientId, coachId }).lean();
+  if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  const routines = await Routine.find({ userId: clientId })
+    .populate({ path: 'days', populate: { path: 'exercises', populate: { path: 'videos' } } })
+    .lean();
+  return { ok: true, data: routines };
+}
+
+export async function listClientProgressService(
+  coachId: string,
+  clientId: string,
+  filters: { routineId?: string; startDate?: string; endDate?: string }
+): Promise<ServiceResult<unknown[]>> {
+  const client = await User.findOne({ _id: clientId, coachId }).lean();
+  if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  return listProgressService(clientId, filters);
+}
+
+export async function assignClientRoutineService(
+  coachId: string,
+  clientId: string,
+  routineId: string,
+  assignedName: string,
+  coachMessage?: string
+): Promise<ServiceResult<unknown>> {
+  const client = await User.findOne({ _id: clientId, coachId }).lean();
+  if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
+  const sourceRoutine = await Routine.findById(routineId)
+    .populate({
+      path: 'days',
+      populate: { path: 'exercises' },
+    })
+    .lean();
+  if (!sourceRoutine) return { ok: false, status: 404, message: 'Rutina no encontrada' };
+  if (sourceRoutine.userId.toString() !== coachId) {
+    return { ok: false, status: 403, message: 'Solo puedes asignar rutinas que hayas creado' };
+  }
+
+  const trimmedMessage = coachMessage?.trim().slice(0, COACH_ASSIGNMENT_MESSAGE_MAX);
+  const routineName = assignedName.trim().slice(0, 80) || sourceRoutine.name;
+  type PopulatedExercise = {
+    name?: string;
+    muscleGroup?: string[];
+    sets?: number;
+    reps?: number;
+    repsUnit?: 'count' | 'seconds';
+    weightUnit?: 'kg' | 'lb';
+    weight?: number;
+    rest?: string;
+    tips?: string[];
+    notes?: string;
+    circuitId?: string;
+  };
+  type PopulatedDay = {
+    dayName: string;
+    musclesWorked?: string[];
+    warmupOptions?: string[];
+    explanation?: string;
+    exercises?: PopulatedExercise[];
+  };
+
+  const days = (sourceRoutine.days as unknown as PopulatedDay[]).map((day) => ({
+    dayName: day.dayName,
+    musclesWorked: day.musclesWorked || [],
+    warmupOptions: day.warmupOptions || [],
+    explanation: day.explanation || '',
+    exercises: (day.exercises || []).map((exercise) => ({
+      name: exercise.name || 'Ejercicio',
+      muscleGroup: exercise.muscleGroup || [],
+      sets: exercise.sets ?? 3,
+      reps: exercise.reps ?? 10,
+      repsUnit: exercise.repsUnit || 'count',
+      weightUnit: exercise.weightUnit || 'kg',
+      weight: exercise.weight ?? 0,
+      rest: exercise.rest || '60',
+      tips: exercise.tips || [],
+      notes: exercise.notes,
+      circuitId: exercise.circuitId,
+      completed: false,
+    })),
+  }));
+
+  const assignedRoutineId = await createRoutineWithRelations({
+    userId: clientId,
+    couchId: coachId,
+    name: routineName,
+    days,
+  });
+
+  if (trimmedMessage) {
+    await Routine.findByIdAndUpdate(assignedRoutineId, { coachMessage: trimmedMessage });
+  }
+
+  const populated = await Routine.findById(assignedRoutineId).populate({
+    path: 'days',
+    populate: { path: 'exercises', populate: { path: 'videos' } },
+  });
+  return { ok: true, data: populated };
+}
+
+export async function unlinkCoachFromClient(
+  clientId: string,
+  coachId: string
+): Promise<ServiceResult<{ clientId: string; coachId: string }>> {
+  const client = await User.findById(clientId);
+  if (!client) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  if (!client.coachId || client.coachId.toString() !== coachId) {
+    return { ok: false, status: 400, message: 'No hay relación activa con ese coach' };
+  }
+
+  client.coachId = undefined;
+  await client.save();
+
+  await Routine.updateMany(
+    { userId: clientId, couchId: coachId },
+    { $unset: { couchId: 1, coachMessage: 1, assignmentSeenAt: 1 } }
+  );
+
+  return { ok: true, data: { clientId, coachId } };
+}
+
+export async function removeClientService(
+  coachId: string,
+  clientId: string
+): Promise<ServiceResult<{ clientId: string; coachId: string }>> {
+  const coach = await User.findById(coachId).lean();
+  if (!coach) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  if (coach.role !== 'coach') return { ok: false, status: 403, message: 'Solo los coaches pueden eliminar clientes' };
+
+  return unlinkCoachFromClient(clientId, coachId);
+}
