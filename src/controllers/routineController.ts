@@ -8,16 +8,18 @@ import {
   canUserAccessRoutine,
   createRoutineWithRelations,
   deleteRoutineCascade,
-  generateRoutineDraft,
-  generateRoutineFromImport,
   getRoutineForUser,
   listRoutinesForUser,
   resetRoutineProgressForUser,
-  RoutineEquipment,
-  RoutineGoal,
-  RoutineLevel,
   updateRoutineWithRelations,
 } from '../services/routineService';
+import {
+  generateRoutineDraft,
+  generateRoutineFromImport,
+  type RoutineEquipment,
+  type RoutineGoal,
+  type RoutineLevel,
+} from '../services/routineAiService';
 import { upsertTrainingProfileService } from '../services/trainingProfileService';
 import { buildSessionExercisePlan } from '../services/routineExercisePlan';
 
