@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/Users';
 import { signSessionToken } from '../utils/sessionToken';
+import { parseGoals } from '../utils/goals';
 import type { UpdateProfileInput } from '../validators/profileValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
@@ -38,8 +39,7 @@ export async function updateProfileService(
   if (email) user.email = email;
   if (bio !== undefined) user.bio = bio ?? undefined;
   if (user.role === 'user') {
-    // Un texto se guarda como lista de un elemento, igual que hacía Mongoose al convertirlo.
-    if (goals !== undefined) user.goals = goals == null ? undefined : typeof goals === 'string' ? [goals] : goals;
+    if (goals !== undefined) user.goals = goals == null ? undefined : parseGoals(goals);
     if (notes !== undefined) user.notes = notes ?? undefined;
   }
 

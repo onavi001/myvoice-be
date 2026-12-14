@@ -7,6 +7,7 @@ import { COACH_ASSIGNMENT_MESSAGE_MAX } from '../config/coach';
 import { listProgressService } from './progressService';
 import { createRoutineWithRelations } from './routineService';
 import { CLIENT_PROFILE_SELECT, serializeClientForCoach } from './coachSerializers';
+import { parseGoals } from '../utils/goals';
 import type { ServiceResult } from './serviceResult';
 
 function localDateKey(date: Date): string {
@@ -121,14 +122,7 @@ export async function updateClientProfileService(
   const client = await User.findOne({ _id: clientId, coachId });
   if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
   if (updates.goals !== undefined) {
-    if (typeof updates.goals === 'string') {
-      client.goals = updates.goals
-        .split(',')
-        .map((g) => g.trim())
-        .filter(Boolean);
-    } else if (Array.isArray(updates.goals)) {
-      client.goals = updates.goals.map(String);
-    }
+    if (typeof updates.goals === 'string' || Array.isArray(updates.goals)) client.goals = parseGoals(updates.goals);
   }
   if (updates.notes !== undefined) client.notes = updates.notes;
   await client.save();

@@ -42,9 +42,12 @@ router.use(requireAuth);
  *               bio:
  *                 type: string
  *               goals:
- *                 type: array
- *                 items:
- *                   type: string
+ *                 description: Lista o texto separado por comas; se guarda como lista sin elementos vacíos
+ *                 oneOf:
+ *                   - type: array
+ *                     items:
+ *                       type: string
+ *                   - type: string
  *               notes:
  *                 type: string
  *     responses:
