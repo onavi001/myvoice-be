@@ -48,10 +48,13 @@ export async function refundAiQuota(userId: string, feature: AiFeature, month: s
 
 export async function getAiUsageSummary(userId: string) {
   const month = currentUsageMonth();
-  const [doc, unlimited] = await Promise.all([
+  const [doc, unlimited, aiRoutineMonth] = await Promise.all([
     AiUsage.findOne({ userId, month }).select('counts').lean(),
     isAiQuotaExempt(userId),
+    // Cualquier mes con una rutina generada o importada (las fallidas se devuelven y no cuentan). Da la
+    // medalla "Rutina con IA" a la cuenta y no al dispositivo.
+    AiUsage.exists({ userId, $or: [{ 'counts.aiGenerate': { $gt: 0 } }, { 'counts.aiImport': { $gt: 0 } }] }),
   ]);
   const counts = Object.fromEntries(AI_FEATURES.map((f) => [f, doc?.counts?.[f] ?? 0])) as Record<AiFeature, number>;
-  return { month, unlimited, limits: AI_MONTHLY_LIMITS, counts };
+  return { month, unlimited, limits: AI_MONTHLY_LIMITS, counts, hasCreatedAiRoutine: aiRoutineMonth !== null };
 }

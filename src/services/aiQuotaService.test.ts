@@ -74,3 +74,27 @@ describe('getAiUsageSummary', () => {
     expect((await getAiUsageSummary(admin.id)).unlimited).toBe(true);
   });
 });
+
+describe('getAiUsageSummary · hasCreatedAiRoutine', () => {
+  it('es true si el usuario generó o importó una rutina con IA en cualquier mes', async () => {
+    const generated = new mongoose.Types.ObjectId().toString();
+    await reserveAiQuota(generated, 'aiGenerate', '2025-01');
+    expect((await getAiUsageSummary(generated)).hasCreatedAiRoutine).toBe(true);
+
+    const imported = new mongoose.Types.ObjectId().toString();
+    await reserveAiQuota(imported, 'aiImport', '2025-03');
+    expect((await getAiUsageSummary(imported)).hasCreatedAiRoutine).toBe(true);
+  });
+
+  it('es false sin rutinas con IA, aunque haya regenerado ejercicios o le devolvieran la unidad', async () => {
+    const other = new mongoose.Types.ObjectId().toString();
+    await reserveAiQuota(other, 'aiRegenerateExercise', '2025-01');
+    await reserveAiQuota(other, 'aiGenerate', '2025-02');
+    await refundAiQuota(other, 'aiGenerate', '2025-02');
+    expect((await getAiUsageSummary(other)).hasCreatedAiRoutine).toBe(false);
+
+    // El uso de otra cuenta no cuenta.
+    await reserveAiQuota(new mongoose.Types.ObjectId().toString(), 'aiGenerate', '2025-01');
+    expect((await getAiUsageSummary(other)).hasCreatedAiRoutine).toBe(false);
+  });
+});
