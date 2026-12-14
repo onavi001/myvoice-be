@@ -13,6 +13,7 @@ import '../models/Video';
 import {
   acceptCoachRequestService,
   assignClientRoutineService,
+  getClientProfileService,
   getCoachByCodeService,
   getCoachProfileService,
   getCoachRequestsService,
@@ -28,6 +29,9 @@ import {
   updateClientProfileService,
 } from './coachService';
 import { createRoutineWithRelations } from './routineService';
+import { getProfileService } from './profileService';
+import { verifyAuthToken } from './authService';
+import { signSessionToken } from '../utils/sessionToken';
 
 let mongo: MongoMemoryServer;
 
@@ -168,6 +172,57 @@ describe('vista del coach', () => {
     const { coach, client } = await linkedPair();
     const result = await updateClientProfileService(coach.id, client.id, { goals: 'fuerza, movilidad ,', notes: 'ok' });
     expect(result).toMatchObject({ ok: true, data: { goals: ['fuerza', 'movilidad'], notes: 'ok' } });
+  });
+
+  it('guarda notas privadas que solo ve ese coach', async () => {
+    const { coach, client } = await linkedPair();
+    const saved = await updateClientProfileService(coach.id, client.id, { coachNotes: 'Le cuesta la sentadilla' });
+    expect(saved).toMatchObject({ ok: true, data: { coachNotes: 'Le cuesta la sentadilla' } });
+    expect(await getClientProfileService(coach.id, client.id)).toMatchObject({
+      ok: true,
+      data: { coachNotes: 'Le cuesta la sentadilla' },
+    });
+
+    // El cliente no las ve: ni en su perfil ni al validar la sesión.
+    const own = await getProfileService(client.id);
+    expect(JSON.stringify(own)).not.toContain('Le cuesta la sentadilla');
+    const session = await verifyAuthToken(signSessionToken(await User.findById(client._id).select('+sessionVersion')));
+    expect(session.ok).toBe(true);
+    expect(JSON.stringify(session)).not.toContain('Le cuesta la sentadilla');
+
+    // Tampoco salen en el listado de clientes.
+    expect(JSON.stringify(await listClientsService(coach.id))).not.toContain('Le cuesta la sentadilla');
+  });
+
+  it('otro coach no ve las notas privadas del anterior', async () => {
+    const { coach, client } = await linkedPair();
+    await updateClientProfileService(coach.id, client.id, { coachNotes: 'Privado' });
+    // Si la relación cambia sin pasar por desvincular, las notas siguen siendo del primer coach.
+    const other = await createUser('otro', 'coach');
+    await User.updateOne({ _id: client._id }, { coachId: other._id });
+    const view = await getClientProfileService(other.id, client.id);
+    expect(view).toMatchObject({ ok: true, data: { coachNotes: '' } });
+  });
+
+  it('valida las notas privadas', async () => {
+    const { coach, client } = await linkedPair();
+    expect(await updateClientProfileService(coach.id, client.id, { coachNotes: 5 })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(await updateClientProfileService(coach.id, client.id, { coachNotes: 'x'.repeat(2001) })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect((await updateClientProfileService(coach.id, client.id, { coachNotes: 'x'.repeat(2000) })).ok).toBe(true);
+  });
+
+  it('al desvincular se borran las notas privadas', async () => {
+    const { coach, client } = await linkedPair();
+    await updateClientProfileService(coach.id, client.id, { coachNotes: 'Privado' });
+    expect((await removeClientService(coach.id, client.id)).ok).toBe(true);
+    const stored = await User.findById(client._id).select('+coachNotes').lean();
+    expect(stored!.coachNotes).toBeUndefined();
   });
 
   it('quitar un cliente lo desvincula y limpia las marcas de coach en sus rutinas', async () => {

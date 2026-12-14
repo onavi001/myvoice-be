@@ -205,9 +205,9 @@ export const updateClientProfile = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
-  const { goals, notes } = req.body;
+  const { goals, notes, coachNotes } = req.body;
   try {
-    const result = await updateClientProfileService(userId, clientId, { goals, notes });
+    const result = await updateClientProfileService(userId, clientId, { goals, notes, coachNotes });
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Cliente actualizado correctamente', result.data);
   } catch (error) {

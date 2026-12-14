@@ -8,6 +8,8 @@ export interface IUser extends Document {
   role: 'user' | 'coach' | 'admin';
   goals?: string[];
   notes?: string;
+  /** Notas que solo ve el coach que las escribió (nunca el cliente). */
+  coachNotes?: { coachId: Types.ObjectId; text: string };
   coachId?: Types.ObjectId;
   coachCode?: string;
   specialties?: string;
@@ -38,6 +40,18 @@ const UserSchema: Schema = new Schema<IUser>({
   role: { type: String, enum: ['user', 'coach', 'admin'], default: 'user', required: true },
   goals: [{ type: String }],
   notes: { type: String },
+  // select: false: ninguna consulta las devuelve salvo que las pida (solo la vista del coach).
+  coachNotes: {
+    type: new Schema(
+      {
+        coachId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        text: { type: String, default: '' },
+      },
+      { _id: false }
+    ),
+    select: false,
+    default: undefined,
+  },
   coachId: { type: Schema.Types.ObjectId, ref: 'User' },
   coachCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
   specialties: [{ type: String }],

@@ -21,6 +21,15 @@ export function serializeCoachPublic(coach: {
   };
 }
 
+/** Texto de las notas privadas si las escribió este coach; de otro coach no se muestran. */
+export function coachNotesFor(
+  client: { coachNotes?: { coachId?: unknown; text?: string } | null },
+  coachId: string
+): string {
+  const notes = client.coachNotes;
+  return notes && String(notes.coachId) === coachId ? (notes.text ?? '') : '';
+}
+
 export function serializeClientForCoach(client: {
   _id?: unknown;
   username?: string;

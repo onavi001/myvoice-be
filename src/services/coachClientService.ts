@@ -6,7 +6,7 @@ import User from '../models/Users';
 import { COACH_ASSIGNMENT_MESSAGE_MAX } from '../config/coach';
 import { listProgressService } from './progressService';
 import { createRoutineWithRelations } from './routineService';
-import { CLIENT_PROFILE_SELECT, serializeClientForCoach } from './coachSerializers';
+import { CLIENT_PROFILE_SELECT, coachNotesFor, serializeClientForCoach } from './coachSerializers';
 import { parseGoals } from '../utils/goals';
 import type { ServiceResult } from './serviceResult';
 
@@ -109,26 +109,39 @@ export async function listClientsService(coachId: string): Promise<ServiceResult
 }
 
 export async function getClientProfileService(coachId: string, clientId: string): Promise<ServiceResult<unknown>> {
-  const client = await User.findOne({ _id: clientId, coachId }).select(CLIENT_PROFILE_SELECT).lean();
+  const client = await User.findOne({ _id: clientId, coachId }).select(`${CLIENT_PROFILE_SELECT} +coachNotes`).lean();
   if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
-  return { ok: true, data: serializeClientForCoach(client) };
+  return { ok: true, data: { ...serializeClientForCoach(client), coachNotes: coachNotesFor(client, coachId) } };
 }
+
+export const COACH_NOTES_MAX = 2000;
 
 export async function updateClientProfileService(
   coachId: string,
   clientId: string,
-  updates: { goals?: unknown; notes?: string }
+  updates: { goals?: unknown; notes?: string; coachNotes?: unknown }
 ): Promise<ServiceResult<unknown>> {
+  if (updates.coachNotes !== undefined) {
+    if (typeof updates.coachNotes !== 'string') {
+      return { ok: false, status: 400, message: 'Las notas privadas deben ser texto' };
+    }
+    if (updates.coachNotes.length > COACH_NOTES_MAX) {
+      return { ok: false, status: 400, message: `Las notas privadas no pueden superar ${COACH_NOTES_MAX} caracteres` };
+    }
+  }
   const client = await User.findOne({ _id: clientId, coachId });
   if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };
   if (updates.goals !== undefined) {
     if (typeof updates.goals === 'string' || Array.isArray(updates.goals)) client.goals = parseGoals(updates.goals);
   }
   if (updates.notes !== undefined) client.notes = updates.notes;
+  if (typeof updates.coachNotes === 'string') {
+    client.coachNotes = { coachId: new mongoose.Types.ObjectId(coachId), text: updates.coachNotes };
+  }
   await client.save();
-  const serialized = await User.findById(client._id).select(CLIENT_PROFILE_SELECT).lean();
+  const serialized = await User.findById(client._id).select(`${CLIENT_PROFILE_SELECT} +coachNotes`).lean();
   if (!serialized) return { ok: false, status: 404, message: 'Cliente no encontrado' };
-  return { ok: true, data: serializeClientForCoach(serialized) };
+  return { ok: true, data: { ...serializeClientForCoach(serialized), coachNotes: coachNotesFor(serialized, coachId) } };
 }
 
 export async function listClientRoutinesService(coachId: string, clientId: string): Promise<ServiceResult<unknown[]>> {
@@ -243,6 +256,8 @@ export async function unlinkCoachFromClient(
   }
 
   client.coachId = undefined;
+  // Las notas privadas eran de ese coach: no se guardan cuando ya no es su cliente.
+  client.coachNotes = undefined;
   await client.save();
 
   await Routine.updateMany(
