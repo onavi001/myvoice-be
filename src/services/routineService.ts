@@ -23,8 +23,12 @@ type ExerciseInput = {
   videos?: (string | { _id?: string; url?: string; isCurrent?: boolean })[];
 };
 
-/** Los videos pueden llegar poblados ({ _id, url }) o como ids; en la base solo se guardan los ids. */
-const toExerciseDoc = ({ videos, ...rest }: ExerciseInput) => ({
+/**
+ * Documento de un ejercicio nuevo. El _id del cliente se descarta: puede ser un id temporal (UUID) que
+ * Mongo no acepta, o el de un ejercicio ajeno. Los videos pueden llegar poblados ({ _id, url }) o como
+ * ids; en la base solo se guardan los ids.
+ */
+const toExerciseDoc = ({ _id: _ignoredId, videos, ...rest }: ExerciseInput) => ({
   ...rest,
   videos: (videos ?? []).map((video) => (typeof video === 'string' ? video : video._id)).filter(Boolean) as string[],
 });
