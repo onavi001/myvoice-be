@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { isObjectIdString } from '../utils/objectId';
 import {
   approveCoachRequestService,
   createCoachRequestService,
@@ -27,6 +28,7 @@ export const updateUser = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de usuario inválido');
   try {
     const result = await updateUserService(userId, id, req.body);
     if (!result.ok) return sendError(res, result.status, result.message, result.details);
@@ -83,6 +85,7 @@ export const approveCoachRequest = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { requestId } = req.params;
+  if (!isObjectIdString(requestId)) return sendError(res, 400, 'ID de solicitud inválido');
   try {
     const result = await approveCoachRequestService(userId, requestId);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -97,6 +100,7 @@ export const rejectCoachRequest = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { requestId } = req.params;
+  if (!isObjectIdString(requestId)) return sendError(res, 400, 'ID de solicitud inválido');
   try {
     const result = await rejectCoachRequestService(userId, requestId);
     if (!result.ok) return sendError(res, result.status, result.message);
