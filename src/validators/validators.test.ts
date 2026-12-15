@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chatBotRequestSchema } from './chatBotValidators';
 import { addExerciseSchema, createRoutineSchema, dayInputSchema, renameDaySchema } from './routineValidators';
 import { updateProfileSchema } from './profileValidators';
+import { progressSchema, progressUpdateSchema } from './progressValidators';
 
 describe('createRoutineSchema', () => {
   it('descarta couchId enviado por el cliente', () => {
@@ -69,5 +70,37 @@ describe('renameDaySchema y dayInputSchema', () => {
     expect(renameDaySchema.safeParse({ dayName: { $set: 1 } }).success).toBe(false);
     expect(dayInputSchema.safeParse({ dayName: 'Pierna' }).success).toBe(true);
     expect(dayInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('progressSchema y progressUpdateSchema', () => {
+  const entry = {
+    routineId: 'r1',
+    routineName: 'Fuerza',
+    dayId: 'd1',
+    dayName: 'Lunes',
+    exerciseId: 'e1',
+    exerciseName: 'Press banca',
+    sets: 4,
+    reps: 8,
+  };
+
+  it('al crear completa los campos opcionales con su valor por defecto', () => {
+    expect(progressSchema.parse(entry)).toMatchObject({
+      repsUnit: 'count',
+      weightUnit: 'kg',
+      weight: 0,
+      notes: '',
+      completed: false,
+    });
+  });
+
+  it('al editar devuelve solo los campos enviados', () => {
+    expect(progressUpdateSchema.parse({ sets: 5 })).toEqual({ sets: 5 });
+  });
+
+  it('al editar sigue validando los campos enviados', () => {
+    expect(progressUpdateSchema.safeParse({ sets: -1 }).success).toBe(false);
+    expect(progressUpdateSchema.safeParse({ weightUnit: 'st' }).success).toBe(false);
   });
 });
