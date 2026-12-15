@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { isObjectIdString } from '../utils/objectId';
 import { updateExerciseSchema } from '../validators/routineValidators';
 import { deleteExerciseService, generateExercisesService, updateExerciseService } from '../services/exerciseService';
 import { generateExercisesSchema } from '../validators/exerciseValidators';
@@ -9,6 +10,7 @@ export const updateExercise = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de ejercicio inválido');
   try {
     const parsed = updateExerciseSchema.safeParse(req.body);
     if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
@@ -25,6 +27,7 @@ export const deleteExercise = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de ejercicio inválido');
   try {
     const result = await deleteExerciseService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);

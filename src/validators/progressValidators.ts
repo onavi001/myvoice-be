@@ -1,7 +1,6 @@
 import { z } from 'zod';
+import { isObjectIdString } from '../utils/objectId';
 
-/** Un id de Mongo (24 caracteres hexadecimales): otro valor fallaba al guardarse con un error 500. */
-export const isObjectIdString = (value: string) => /^[0-9a-fA-F]{24}$/.test(value);
 export const isDateString = (value: string) => !Number.isNaN(Date.parse(value));
 
 const objectId = z.string().refine(isObjectIdString, 'ID inválido');
