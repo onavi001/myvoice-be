@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { isDateString, isObjectIdString, progressSchema, progressUpdateSchema } from '../validators/progressValidators';
+import { isDateString, progressSchema, progressUpdateSchema } from '../validators/progressValidators';
+import { isObjectIdString } from '../utils/objectId';
 import {
   clearProgressService,
   createProgressService,

@@ -103,3 +103,15 @@ describe('renombrar un día', () => {
     expect((await Day.findById(day.id).lean())?.dayName).toBe('Lunes');
   });
 });
+
+describe('ids mal formados', () => {
+  it('responden 400, no 500', async () => {
+    const token = signSessionToken(await createUser('ana'));
+    expect((await request('PUT', '/api/days/abc', token, { dayName: 'Martes' })).status).toBe(400);
+    expect((await request('DELETE', '/api/days/abc', token)).status).toBe(400);
+    expect((await request('PUT', '/api/days/abc/reset', token)).status).toBe(400);
+    expect((await request('POST', '/api/days/abc/exercises', token, { name: 'Sentadilla' })).status).toBe(400);
+    expect((await request('PUT', '/api/exercises/abc', token, { sets: 1 })).status).toBe(400);
+    expect((await request('DELETE', '/api/exercises/abc', token)).status).toBe(400);
+  });
+});

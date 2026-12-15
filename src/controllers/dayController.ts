@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { isObjectIdString } from '../utils/objectId';
 import { addExerciseSchema, renameDaySchema } from '../validators/routineValidators';
 import {
   addExerciseToDayService,
@@ -13,6 +14,7 @@ export const updateDay = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const parsed = renameDaySchema.safeParse(req.body);
     if (!parsed.success) return sendError(res, 400, 'Nombre de día inválido', parsed.error.issues);
@@ -29,6 +31,7 @@ export const deleteDay = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const result = await deleteDayService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -43,6 +46,7 @@ export const resetDayProgress = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const result = await resetDayProgressService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -57,6 +61,7 @@ export const addExerciseToDay = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const parsed = addExerciseSchema.safeParse(req.body);
     if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
