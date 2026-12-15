@@ -52,4 +52,4 @@ export const updateRoutineSchema = z.object({
 });
 
 /** PUT /api/days/:id */
-export const renameDaySchema = z.object({ dayName: z.string() });
+export const renameDaySchema = z.object({ dayName: z.string().trim().min(1) });
