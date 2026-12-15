@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { progressSchema, progressUpdateSchema } from '../validators/progressValidators';
+import { isDateString, isObjectIdString, progressSchema, progressUpdateSchema } from '../validators/progressValidators';
 import {
   clearProgressService,
   createProgressService,
@@ -15,6 +15,10 @@ export const listProgress = async (req: Request, res: Response) => {
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
     const { routineId, startDate, endDate } = req.query;
+    if (routineId && !isObjectIdString(String(routineId))) return sendError(res, 400, 'ID de rutina inválido');
+    if ((startDate && !isDateString(String(startDate))) || (endDate && !isDateString(String(endDate)))) {
+      return sendError(res, 400, 'Fecha inválida');
+    }
     const result = await listProgressService(userId, {
       routineId: routineId ? String(routineId) : undefined,
       startDate: startDate ? String(startDate) : undefined,
@@ -49,6 +53,7 @@ export const updateProgress = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de progreso inválido');
   try {
     const parsed = progressUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -67,6 +72,7 @@ export const deleteProgress = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { id } = req.params;
+  if (!isObjectIdString(id)) return sendError(res, 400, 'ID de progreso inválido');
   try {
     const result = await deleteProgressService(userId, id);
     if (!result.ok) return sendError(res, result.status, result.message);

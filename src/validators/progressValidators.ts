@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
+/** Un id de Mongo (24 caracteres hexadecimales): otro valor fallaba al guardarse con un error 500. */
+export const isObjectIdString = (value: string) => /^[0-9a-fA-F]{24}$/.test(value);
+export const isDateString = (value: string) => !Number.isNaN(Date.parse(value));
+
+const objectId = z.string().refine(isObjectIdString, 'ID inválido');
+
 const progressFields = {
-  routineId: z.string().min(1),
+  routineId: objectId,
   routineName: z.string().min(1),
-  dayId: z.string().min(1),
+  dayId: objectId,
   dayName: z.string().min(1),
-  exerciseId: z.string().min(1),
+  exerciseId: objectId,
   exerciseName: z.string().min(1),
   sets: z.number().int().nonnegative(),
   reps: z.number().int().nonnegative(),
@@ -13,7 +19,7 @@ const progressFields = {
   weightUnit: z.enum(['kg', 'lb']),
   weight: z.number().nonnegative(),
   notes: z.string(),
-  date: z.string().optional(),
+  date: z.string().refine(isDateString, 'Fecha inválida').optional(),
   completed: z.boolean(),
 };
 

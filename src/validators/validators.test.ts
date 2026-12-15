@@ -75,11 +75,11 @@ describe('renameDaySchema y dayInputSchema', () => {
 
 describe('progressSchema y progressUpdateSchema', () => {
   const entry = {
-    routineId: 'r1',
+    routineId: '507f1f77bcf86cd799439011',
     routineName: 'Fuerza',
-    dayId: 'd1',
+    dayId: '507f1f77bcf86cd799439012',
     dayName: 'Lunes',
-    exerciseId: 'e1',
+    exerciseId: '507f1f77bcf86cd799439013',
     exerciseName: 'Press banca',
     sets: 4,
     reps: 8,
@@ -102,5 +102,7 @@ describe('progressSchema y progressUpdateSchema', () => {
   it('al editar sigue validando los campos enviados', () => {
     expect(progressUpdateSchema.safeParse({ sets: -1 }).success).toBe(false);
     expect(progressUpdateSchema.safeParse({ weightUnit: 'st' }).success).toBe(false);
+    expect(progressUpdateSchema.safeParse({ routineId: 'r1' }).success).toBe(false);
+    expect(progressUpdateSchema.safeParse({ date: 'mañana' }).success).toBe(false);
   });
 });
