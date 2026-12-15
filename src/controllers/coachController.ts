@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { bodyIdSchema } from '../validators/coachValidators';
+import { isDateString } from '../validators/progressValidators';
+import { isObjectIdString } from '../utils/objectId';
 import {
   acceptCoachRequestService,
   assignClientRoutineService,
@@ -21,6 +23,9 @@ import {
   leaveCoachService,
   removeClientService,
 } from '../services/coachService';
+
+const INVALID_CLIENT_ID = 'ID de cliente inválido';
+const INVALID_ROUTINE_ID = 'ID de rutina inválido';
 
 // GET /api/coaches - Listar coaches
 export const listCoaches = async (req: Request, res: Response) => {
@@ -90,6 +95,7 @@ export const markAssignmentSeen = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { routineId } = req.params;
+  if (!isObjectIdString(routineId)) return sendError(res, 400, INVALID_ROUTINE_ID);
   try {
     const result = await markAssignmentSeenService(userId, routineId);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -191,6 +197,7 @@ export const getClientProfile = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   try {
     const result = await getClientProfileService(userId, clientId);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -205,6 +212,7 @@ export const updateClientProfile = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   const { goals, notes, coachNotes } = req.body;
   try {
     const result = await updateClientProfileService(userId, clientId, { goals, notes, coachNotes });
@@ -220,6 +228,7 @@ export const listClientRoutines = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   try {
     const result = await listClientRoutinesService(userId, clientId);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -234,7 +243,12 @@ export const listClientProgress = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   const { routineId, startDate, endDate } = req.query;
+  if (routineId && !isObjectIdString(String(routineId))) return sendError(res, 400, INVALID_ROUTINE_ID);
+  if ((startDate && !isDateString(String(startDate))) || (endDate && !isDateString(String(endDate)))) {
+    return sendError(res, 400, 'Fecha inválida');
+  }
   try {
     const result = await listClientProgressService(userId, clientId, {
       routineId: routineId ? String(routineId) : undefined,
@@ -253,9 +267,11 @@ export const assignClientRoutine = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   const { routineId, message, name } = req.body;
   const trimmedName = typeof name === 'string' ? name.trim() : '';
   if (!routineId) return sendError(res, 400, 'routineId es obligatorio');
+  if (typeof routineId !== 'string' || !isObjectIdString(routineId)) return sendError(res, 400, INVALID_ROUTINE_ID);
   if (!trimmedName) return sendError(res, 400, 'El nombre de la rutina es obligatorio');
   try {
     const result = await assignClientRoutineService(userId, clientId, routineId, trimmedName, message);
@@ -271,6 +287,7 @@ export const removeClient = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { clientId } = req.params;
+  if (!isObjectIdString(clientId)) return sendError(res, 400, INVALID_CLIENT_ID);
   try {
     const result = await removeClientService(userId, clientId);
     if (!result.ok) return sendError(res, result.status, result.message);
