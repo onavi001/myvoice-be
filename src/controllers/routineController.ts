@@ -283,6 +283,9 @@ export const addDayToRoutine = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   const { routineId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(routineId)) {
+    return sendError(res, 400, 'ID de rutina inválido');
+  }
   try {
     const routine = await Routine.findById(routineId).lean();
     if (!routine) return sendError(res, 404, 'Rutina no encontrada');

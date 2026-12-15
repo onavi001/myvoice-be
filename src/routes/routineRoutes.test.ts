@@ -110,3 +110,19 @@ describe('ejercicios con _id del cliente', () => {
     expect(await Exercise.countDocuments({})).toBe(2);
   });
 });
+
+describe('ids de rutina mal formados', () => {
+  it('POST /:routineId/days responde 400 y no crea el día', async () => {
+    const user = await createUser('ana');
+
+    const res = await post(
+      '/api/routines/no-es-un-id/days',
+      { dayName: 'Lunes', exercises: [] },
+      signSessionToken(user)
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('ID de rutina inválido');
+    expect(await Day.countDocuments({})).toBe(0);
+  });
+});
