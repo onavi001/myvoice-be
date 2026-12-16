@@ -4,6 +4,7 @@ import { signSessionToken } from '../utils/sessionToken';
 import { parseGoals } from '../utils/goals';
 import { emailFilter, normalizeEmail } from '../utils/emailLookup';
 import type { UpdateProfileInput } from '../validators/profileValidators';
+import { EMAIL_PATTERN, EMAIL_RULE_MESSAGE } from '../validators/authValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -17,7 +18,6 @@ export async function getProfileService(userId: string): Promise<ServiceResult<u
 
 const MAX_USERNAME_LENGTH = 80;
 const MAX_EMAIL_LENGTH = 254;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function updateProfileService(
   userId: string,
@@ -38,7 +38,7 @@ export async function updateProfileService(
 
   if (email && email !== normalizeEmail(user.email)) {
     if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-      return { ok: false, status: 400, message: 'Ingresa un correo válido' };
+      return { ok: false, status: 400, message: EMAIL_RULE_MESSAGE };
     }
     const existingUser = await User.findOne({ email: emailFilter(email), _id: { $ne: userId } });
     if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };

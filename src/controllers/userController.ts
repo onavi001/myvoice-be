@@ -2,7 +2,7 @@ import User from '../models/Users';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { passwordIssueMessage, signUpSchema } from '../validators/authValidators';
+import { emailIssueMessage, passwordIssueMessage, signUpSchema } from '../validators/authValidators';
 import { emailFilter } from '../utils/emailLookup';
 
 // Obtener todos los usuarios (solo admin)
@@ -19,7 +19,10 @@ export const getUsers = async (req: Request, res: Response) => {
 export const createUser = async (req: Request, res: Response) => {
   const parsed = signUpSchema.safeParse(req.body);
   if (!parsed.success) {
-    const message = passwordIssueMessage(parsed.error.issues) ?? 'Nombre, correo y contraseña son requeridos';
+    const message =
+      emailIssueMessage(parsed.error.issues) ??
+      passwordIssueMessage(parsed.error.issues) ??
+      'Nombre, correo y contraseña son requeridos';
     return sendError(res, 400, message, parsed.error.issues);
   }
   const { username, email, password } = parsed.data;
