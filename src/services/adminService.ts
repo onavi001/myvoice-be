@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import CoachRequest from '../models/CoachRequest';
+import Routine from '../models/Routine';
 import User from '../models/Users';
 import { ensureCoachCode } from './coachHelpers';
 import { emailFilter } from '../utils/emailLookup';
@@ -100,9 +101,15 @@ export async function updateUserService(
     await ensureCoachCode(targetUserId);
   }
 
-  // Nadie podría responder las solicitudes pendientes de quien deja de ser coach, y bloquearían a esos atletas.
+  // Quien deja de ser coach ya no puede ver a sus clientes ni responder solicitudes: se rechazan las pendientes y
+  // sus clientes quedan libres, igual que si cada uno pulsara "Dejar coach" (sin notas privadas ni rutinas asignadas).
   if (targetUser.role === 'coach' && role !== 'coach') {
     await CoachRequest.updateMany({ coachId: targetUserId, status: 'pending' }, { $set: { status: 'rejected' } });
+    await User.updateMany({ coachId: targetUserId }, { $unset: { coachId: 1, coachNotes: 1 } });
+    await Routine.updateMany(
+      { couchId: targetUserId },
+      { $unset: { couchId: 1, coachMessage: 1, assignmentSeenAt: 1 } }
+    );
   }
 
   return {
