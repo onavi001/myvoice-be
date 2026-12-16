@@ -1,0 +1,153 @@
+import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import AdminCoachRequest from '../models/AdminCoachRequest';
+import AiUsage from '../models/AiUsage';
+import AppFeedback from '../models/AppFeedback';
+import CoachRequest from '../models/CoachRequest';
+import Day from '../models/Day';
+import Exercise from '../models/Exercise';
+import Progress from '../models/Progress';
+import Routine from '../models/Routine';
+import User from '../models/Users';
+import { deleteAccountService } from './accountService';
+import { createRoutineWithRelations } from './routineService';
+
+let mongo: MongoMemoryServer;
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+beforeEach(async () => {
+  await Promise.all(
+    [AdminCoachRequest, AiUsage, AppFeedback, CoachRequest, Day, Exercise, Progress, Routine, User].map((model) =>
+      (model as unknown as mongoose.Model<unknown>).deleteMany({})
+    )
+  );
+});
+
+const PASSWORD = 'secreta-123';
+
+async function createUser(username: string, role: 'user' | 'coach' | 'admin' = 'user', extra = {}) {
+  return User.create({
+    username,
+    email: `${username}@correo.com`,
+    password: await bcrypt.hash(PASSWORD, 4),
+    role,
+    ...extra,
+  });
+}
+
+async function routineFor(userId: string, extra: { couchId?: string } = {}) {
+  return createRoutineWithRelations({
+    userId,
+    ...extra,
+    name: 'Rutina',
+    days: [{ dayName: 'Día 1', exercises: [{ name: 'Sentadilla' }] }],
+  });
+}
+
+const progressFor = (userId: unknown, routineId: string) =>
+  Progress.create({
+    userId,
+    routineId,
+    routineName: 'R',
+    dayId: new mongoose.Types.ObjectId(),
+    dayName: 'D',
+    exerciseId: new mongoose.Types.ObjectId(),
+    exerciseName: 'E',
+    sets: 3,
+    reps: 10,
+    completed: true,
+  });
+
+describe('deleteAccountService', () => {
+  it('con la contraseña correcta borra la cuenta y todos sus datos, sin tocar los de otros', async () => {
+    const ana = await createUser('ana');
+    const otro = await createUser('otro');
+    const coach = await createUser('coach', 'coach');
+    const anaRoutine = await routineFor(ana.id);
+    const otherRoutine = await routineFor(otro.id);
+    await progressFor(ana._id, anaRoutine);
+    await progressFor(otro._id, otherRoutine);
+    await AiUsage.create({ userId: ana._id, month: '2026-12', counts: { chatbot: 2 } });
+    await AppFeedback.create({ userId: ana._id, category: 'idea', message: 'Una idea para la app' });
+    await CoachRequest.create({ userId: ana._id, coachId: coach._id, status: 'pending' });
+    await AdminCoachRequest.create({ userId: ana._id, message: 'Quiero ser coach', status: 'pending' });
+
+    expect(await deleteAccountService(ana.id, PASSWORD)).toEqual({ ok: true, data: { deleted: true } });
+
+    expect(await User.exists({ _id: ana._id })).toBeNull();
+    expect(await Routine.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await Day.countDocuments()).toBe(1);
+    expect(await Exercise.countDocuments()).toBe(1);
+    expect(await Progress.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await AiUsage.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await AppFeedback.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await CoachRequest.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await AdminCoachRequest.countDocuments({ userId: ana._id })).toBe(0);
+
+    expect(await User.exists({ _id: otro._id })).not.toBeNull();
+    expect(await Routine.exists({ _id: otherRoutine })).not.toBeNull();
+    expect(await Progress.countDocuments({ userId: otro._id })).toBe(1);
+  });
+
+  it('con una contraseña incorrecta no borra nada', async () => {
+    const ana = await createUser('ana');
+    await routineFor(ana.id);
+
+    expect(await deleteAccountService(ana.id, 'otra-cosa')).toEqual({
+      ok: false,
+      status: 400,
+      message: 'La contraseña es incorrecta',
+    });
+    expect(await User.exists({ _id: ana._id })).not.toBeNull();
+    expect(await Routine.countDocuments({ userId: ana._id })).toBe(1);
+  });
+
+  it('si un coach borra su cuenta, sus clientes quedan libres y conservan las rutinas que les asignó', async () => {
+    const coach = await createUser('coach', 'coach');
+    const client = await createUser('cliente', 'user', {
+      coachId: coach._id,
+      coachNotes: { coachId: coach._id, text: 'Nota privada' },
+    });
+    const assigned = await routineFor(client.id, { couchId: coach.id });
+    await Routine.updateOne({ _id: assigned }, { coachMessage: 'Vamos' });
+    await CoachRequest.create({ userId: (await createUser('nuevo'))._id, coachId: coach._id, status: 'pending' });
+
+    expect((await deleteAccountService(coach.id, PASSWORD)).ok).toBe(true);
+
+    const freed = await User.findById(client._id).select('+coachNotes').lean();
+    expect(freed?.coachId).toBeUndefined();
+    expect(freed?.coachNotes).toBeUndefined();
+    const routine = await Routine.findById(assigned).lean();
+    expect(routine).not.toBeNull();
+    expect(routine?.couchId).toBeUndefined();
+    expect(routine?.coachMessage).toBeUndefined();
+    expect(await CoachRequest.countDocuments({ coachId: coach._id })).toBe(0);
+  });
+
+  it('el único admin no puede borrar su cuenta', async () => {
+    const admin = await createUser('admin', 'admin');
+    expect(await deleteAccountService(admin.id, PASSWORD)).toMatchObject({ ok: false, status: 409 });
+    expect(await User.exists({ _id: admin._id })).not.toBeNull();
+
+    await createUser('admin2', 'admin');
+    expect((await deleteAccountService(admin.id, PASSWORD)).ok).toBe(true);
+  });
+
+  it('una cuenta que ya no existe responde 404', async () => {
+    expect(await deleteAccountService(new mongoose.Types.ObjectId().toString(), PASSWORD)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+  });
+});

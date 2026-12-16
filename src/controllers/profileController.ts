@@ -4,7 +4,8 @@ import { getProfileService, updateProfileService } from '../services/profileServ
 import { getTrainingProfileService, upsertTrainingProfileService } from '../services/trainingProfileService';
 import { getAiUsageSummary } from '../services/aiQuotaService';
 import { passwordIssueMessage } from '../validators/authValidators';
-import { updateProfileSchema } from '../validators/profileValidators';
+import { deleteAccountSchema, updateProfileSchema } from '../validators/profileValidators';
+import { deleteAccountService } from '../services/accountService';
 
 // Obtener perfil de usuario autenticado
 export const getProfile = async (req: Request, res: Response) => {
@@ -34,6 +35,23 @@ export const updateProfile = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Perfil actualizado correctamente', result.data);
   } catch (error) {
     return sendError(res, 500, 'Error al actualizar perfil');
+  }
+};
+
+// Borrar la cuenta del usuario autenticado y todos sus datos
+export const deleteAccount = async (req: Request, res: Response) => {
+  const userId = req.userId;
+  if (!userId) return sendError(res, 401, 'No autenticado');
+  try {
+    const parsed = deleteAccountSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(res, 400, parsed.error.issues[0]?.message ?? 'Escribe tu contraseña para confirmar');
+    }
+    const result = await deleteAccountService(userId, parsed.data.password);
+    if (!result.ok) return sendError(res, result.status, result.message);
+    return sendSuccess(res, 200, 'Cuenta borrada', result.data);
+  } catch (error) {
+    return sendError(res, 500, 'Error al borrar la cuenta');
   }
 };
 
