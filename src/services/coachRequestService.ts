@@ -9,6 +9,7 @@ import {
 } from './coachHelpers';
 import { serializeCoachPublic, serializeClientForCoach } from './coachSerializers';
 import type { ServiceResult } from './serviceResult';
+import { isDuplicateKeyError } from '../models/pendingRequestIndexes';
 
 export async function listCoachesService(): Promise<ServiceResult<unknown[]>> {
   const coaches = await User.find({ role: 'coach' }).select('username bio specialties').lean();
@@ -29,7 +30,13 @@ export async function requestCoachService(userId: string, coachId: string): Prom
   if (existingRequest) return { ok: false, status: 400, message: 'Ya tienes una solicitud pendiente' };
 
   const coachRequest = new CoachRequest({ userId, coachId, status: 'pending' });
-  await coachRequest.save();
+  try {
+    await coachRequest.save();
+  } catch (error) {
+    // Otra petición simultánea la creó antes (ver models/pendingRequestIndexes).
+    if (isDuplicateKeyError(error)) return { ok: false, status: 400, message: 'Ya tienes una solicitud pendiente' };
+    throw error;
+  }
   return { ok: true, data: { id: coachRequest._id } };
 }
 
