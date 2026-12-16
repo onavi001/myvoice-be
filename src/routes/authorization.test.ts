@@ -92,6 +92,18 @@ describe('POST /api/coaches/accept', () => {
     expect(res.status).toBe(201);
     expect(String((await User.findById(client._id).lean())!.coachId)).toBe(coach.id);
   });
+
+  it('no acepta la solicitud de quien ya no es atleta', async () => {
+    const coach = await createUser('coach', 'coach');
+    const other = await createUser('otro', 'coach');
+    await CoachRequest.create({ userId: other._id, coachId: coach._id, status: 'pending' });
+
+    const res = await post('/api/coaches/accept', { id: other.id }, signSessionToken(coach));
+
+    expect(res.status).toBe(400);
+    expect((await User.findById(other._id).lean())!.coachId).toBeUndefined();
+    expect(await CoachRequest.findOne({ userId: other._id }).lean()).toMatchObject({ status: 'pending' });
+  });
 });
 
 describe('autenticación', () => {
@@ -184,6 +196,49 @@ describe('PUT /api/admin/users/:id', () => {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),
     });
+
+  it('al ascender a un atleta lo desvincula de su coach y cancela las solicitudes que envió', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const other = await createUser('mia', 'coach');
+    for (const role of ['coach', 'admin'] as const) {
+      const athlete = await createUser(`ana-${role}`);
+      await User.updateOne(
+        { _id: athlete._id },
+        { $set: { coachId: coach._id, coachNotes: { coachId: coach._id, text: 'rodilla' } } }
+      );
+      await CoachRequest.create({ userId: athlete._id, coachId: other._id, status: 'pending' });
+      const routine = await Routine.create({ userId: athlete._id, name: 'Fuerza', days: [], couchId: coach._id });
+
+      const res = await put(
+        athlete.id,
+        { name: athlete.username, email: `${role}@correo.com`, role },
+        signSessionToken(admin)
+      );
+      expect(res.status, role).toBe(200);
+
+      const saved = await User.findById(athlete._id).select('+coachNotes').lean();
+      expect(saved?.coachId, role).toBeUndefined();
+      expect(saved?.coachNotes, role).toBeUndefined();
+      expect((await Routine.findById(routine._id).lean())?.couchId, role).toBeUndefined();
+      expect(await CoachRequest.findOne({ userId: athlete._id }).lean(), role).toMatchObject({ status: 'rejected' });
+    }
+  });
+
+  it('editar a un atleta sin cambiarle el rol no lo desvincula', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const athlete = await createUser('ana');
+    await User.updateOne({ _id: athlete._id }, { $set: { coachId: coach._id } });
+
+    const res = await put(
+      athlete.id,
+      { name: 'Ana 2', email: 'ana@correo.com', role: 'user' },
+      signSessionToken(admin)
+    );
+    expect(res.status).toBe(200);
+    expect(String((await User.findById(athlete._id).lean())!.coachId)).toBe(coach.id);
+  });
 
   it('acepta los nombres que permite el registro (acentos, ñ, apóstrofos, cortos)', async () => {
     const admin = await createUser('admin', 'admin');
@@ -360,5 +415,26 @@ describe('POST /api/admin/coach-requests/:id/approve', () => {
     expect(savedAna!.coachCode).toBeTruthy();
     expect(savedLeo).toMatchObject({ role: 'admin' });
     expect(savedLeo!.coachCode).toBeUndefined();
+  });
+
+  it('al aprobar a un atleta lo desvincula de su coach y cancela las solicitudes que envió', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const athlete = await createUser('ana');
+    await User.updateOne({ _id: athlete._id }, { $set: { coachId: coach._id } });
+    const pending = await CoachRequest.create({ userId: athlete._id, coachId: coach._id, status: 'pending' });
+    const request = await AdminCoachRequest.create({
+      userId: athlete._id,
+      message: 'Soy entrenadora',
+      status: 'pending',
+    });
+
+    expect((await post(`/api/admin/coach-requests/${request.id}/approve`, {}, signSessionToken(admin))).status).toBe(
+      200
+    );
+
+    expect(await User.findById(athlete._id).lean()).toMatchObject({ role: 'coach' });
+    expect((await User.findById(athlete._id).lean())!.coachId).toBeUndefined();
+    expect(await CoachRequest.findById(pending._id).lean()).toMatchObject({ status: 'rejected' });
   });
 });
