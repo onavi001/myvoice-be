@@ -279,3 +279,16 @@ describe('vista del atleta', () => {
     expect(await leaveCoachService(client.id)).toMatchObject({ ok: false, status: 400 });
   });
 });
+
+describe('coach al que se le quita el rol', () => {
+  it('no puede aceptar ni rechazar las solicitudes que le quedaron pendientes', async () => {
+    const coach = await createUser('coach', 'coach');
+    const client = await createUser('cliente');
+    await requestCoachService(client.id, coach.id);
+    await User.updateOne({ _id: coach.id }, { $set: { role: 'user' } });
+
+    expect(await acceptCoachRequestService(coach.id, client.id)).toMatchObject({ ok: false, status: 403 });
+    expect(await rejectCoachRequestService(coach.id, client.id)).toMatchObject({ ok: false, status: 403 });
+    expect((await User.findById(client.id).lean())?.coachId).toBeUndefined();
+  });
+});

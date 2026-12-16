@@ -211,6 +211,27 @@ describe('PUT /api/admin/users/:id', () => {
     expect(await User.findById(target._id).lean()).toMatchObject({ username: 'ana', role: 'user' });
   });
 
+  it('al quitarle el rol a un coach rechaza sus solicitudes pendientes, y el atleta puede pedir otro coach', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const other = await createUser('mia', 'coach');
+    const athlete = await createUser('ana');
+    const token = signSessionToken(athlete);
+    const requestCoach = (coachId: string) =>
+      fetch(`${baseUrl}/api/coaches/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ id: coachId }),
+      });
+    expect((await requestCoach(coach.id)).status).toBe(201);
+
+    const res = await put(coach.id, { name: 'leo', email: 'leo@correo.com', role: 'user' }, signSessionToken(admin));
+    expect(res.status).toBe(200);
+
+    expect(await CoachRequest.findOne({ coachId: coach.id }).lean()).toMatchObject({ status: 'rejected' });
+    expect((await requestCoach(other.id)).status).toBe(201);
+  });
+
   it('un usuario que no es admin no puede editar usuarios', async () => {
     const user = await createUser('leo');
     const target = await createUser('ana');
