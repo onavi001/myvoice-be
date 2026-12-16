@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
 import { requestGroqText } from './groqService';
+import { localDayBounds, parseTimezoneOffset } from '../utils/userDay';
 
 export const MAX_PROMPT_LENGTH = 500;
 const MAX_HISTORY_ITEMS = 3;
@@ -46,23 +47,6 @@ const normalizeHistory = (history: unknown): ChatHistoryItem[] => {
       query: item.query.slice(0, MAX_PROMPT_LENGTH),
       response: item.response.slice(0, MAX_HISTORY_RESPONSE_LENGTH),
     }));
-};
-
-const DAY_MS = 86_400_000;
-/** Desfases horarios reales: de UTC+14 (-840) a UTC-12 (720), en minutos como `Date.getTimezoneOffset()`. */
-const isTimezoneOffset = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= -840 && value <= 720;
-
-/**
- * Inicio y fin del día del usuario, y su día de la semana (0 domingo). `timezoneOffset` es el
- * `getTimezoneOffset()` de la app; sin uno válido se usa el del servidor (UTC en Vercel), como antes.
- */
-export const userDayBounds = (timezoneOffset: unknown, now = new Date()) => {
-  const offsetMs = (isTimezoneOffset(timezoneOffset) ? timezoneOffset : now.getTimezoneOffset()) * 60_000;
-  // Sus campos UTC son la fecha y hora que ve el usuario.
-  const local = new Date(now.getTime() - offsetMs);
-  const startMs = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + offsetMs;
-  return { start: new Date(startMs), end: new Date(startMs + DAY_MS - 1), weekday: local.getUTCDay() };
 };
 
 const formatRoutineContext = async (routineId: string, userId: string, timezoneOffset: unknown): Promise<string> => {
@@ -120,7 +104,8 @@ const formatRoutineContext = async (routineId: string, userId: string, timezoneO
     return `${dayName}: Musculos ${musclesWorked}. Ejercicios: ${exerciseSummary}.`;
   });
 
-  const { start, end, weekday } = userDayBounds(timezoneOffset);
+  // Sin un desfase válido se usa el día del servidor (UTC en Vercel), como antes.
+  const { start, end, weekday } = localDayBounds(new Date(), parseTimezoneOffset(timezoneOffset));
   const todayProgress = await Progress.find({
     userId,
     routineId,
