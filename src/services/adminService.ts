@@ -5,6 +5,7 @@ import Routine from '../models/Routine';
 import User from '../models/Users';
 import { ensureCoachCode, releaseAthleteLinks } from './coachHelpers';
 import { emailFilter } from '../utils/emailLookup';
+import { isDuplicateKeyError } from '../models/pendingRequestIndexes';
 
 type ServiceError = { ok: false; status: number; message: string; details?: unknown };
 type ServiceOk<T> = { ok: true; data: T };
@@ -166,7 +167,14 @@ export async function createCoachRequestService(userId: string, message: string)
   const existingPending = await AdminCoachRequest.findOne({ userId, status: 'pending' }).lean();
   if (existingPending) return { ok: false, status: 400, message: 'Ya tienes una solicitud pendiente' };
 
-  const request = await AdminCoachRequest.create({ userId, message, status: 'pending' });
+  let request;
+  try {
+    request = await AdminCoachRequest.create({ userId, message, status: 'pending' });
+  } catch (error) {
+    // Otra petición simultánea la creó antes (ver models/pendingRequestIndexes).
+    if (isDuplicateKeyError(error)) return { ok: false, status: 400, message: 'Ya tienes una solicitud pendiente' };
+    throw error;
+  }
   const populated = await AdminCoachRequest.findById(request._id).populate('userId', '_id username email role');
   return { ok: true, data: populated };
 }
