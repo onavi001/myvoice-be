@@ -15,16 +15,31 @@ export async function getProfileService(userId: string): Promise<ServiceResult<u
   return { ok: true, data: user };
 }
 
+const MAX_USERNAME_LENGTH = 80;
+const MAX_EMAIL_LENGTH = 254;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function updateProfileService(
   userId: string,
   payload: UpdateProfileInput
 ): Promise<ServiceResult<unknown>> {
-  const { username, password, oldPassword, bio, goals, notes } = payload;
+  const { password, oldPassword, bio, goals, notes } = payload;
+  // Un nombre en blanco no cambia el actual.
+  const username = payload.username?.trim();
   const email = payload.email ? normalizeEmail(payload.email) : payload.email;
   const user = await User.findById(userId).select('+sessionVersion');
   if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
 
+  // Las reglas se aplican solo a lo que cambia: un nombre o correo antiguos que no las cumplen no impiden
+  // guardar el resto del perfil.
+  if (username && username !== user.username && username.length > MAX_USERNAME_LENGTH) {
+    return { ok: false, status: 400, message: `El nombre no puede exceder ${MAX_USERNAME_LENGTH} caracteres` };
+  }
+
   if (email && email !== normalizeEmail(user.email)) {
+    if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+      return { ok: false, status: 400, message: 'Ingresa un correo válido' };
+    }
     const existingUser = await User.findOne({ email: emailFilter(email), _id: { $ne: userId } });
     if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };
   }
