@@ -81,3 +81,14 @@ export async function releaseAthleteLinks(userId: string): Promise<void> {
   );
   await CoachRequest.updateMany({ userId, status: 'pending' }, { $set: { status: 'rejected' } });
 }
+
+/**
+ * Quien deja de ser coach (cambio de rol o cuenta borrada) ya no puede ver a sus clientes ni responder solicitudes:
+ * se rechazan las pendientes y sus clientes quedan libres, igual que si cada uno pulsara "Dejar coach" (sin notas
+ * privadas ni rutinas asignadas). Las rutinas asignadas siguen siendo de cada cliente.
+ */
+export async function releaseCoachLinks(coachId: string): Promise<void> {
+  await CoachRequest.updateMany({ coachId, status: 'pending' }, { $set: { status: 'rejected' } });
+  await User.updateMany({ coachId }, { $unset: { coachId: 1, coachNotes: 1 } });
+  await Routine.updateMany({ couchId: coachId }, { $unset: { couchId: 1, coachMessage: 1, assignmentSeenAt: 1 } });
+}

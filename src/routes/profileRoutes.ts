@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getProfile,
   updateProfile,
+  deleteAccount,
   getTrainingProfile,
   updateTrainingProfile,
   getAiUsage,
@@ -111,5 +112,30 @@ router.get('/training', getTrainingProfile);
 router.put('/training', updateTrainingProfile);
 router.get('/', getProfile);
 router.put('/', updateProfile);
+
+/**
+ * @openapi
+ * /api/profile:
+ *   delete:
+ *     tags: [Profile]
+ *     summary: Borrar la cuenta y todos sus datos
+ *     description: "Pide la contraseña. Borra rutinas propias, progreso, uso de IA, comentarios y solicitudes. Si era coach, sus clientes quedan libres y conservan sus rutinas."
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [password]
+ *             properties:
+ *               password: { type: string }
+ *     responses:
+ *       200: { description: Cuenta borrada }
+ *       400: { description: Falta la contraseña o es incorrecta }
+ *       409: { description: Es el único administrador }
+ */
+router.delete('/', deleteAccount);
 
 export default router;

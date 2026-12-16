@@ -142,3 +142,26 @@ describe('registro con un correo inválido', () => {
     expect(login.status).toBe(200);
   });
 });
+
+describe('DELETE /api/profile', () => {
+  it('borra la cuenta solo con la contraseña, y después no se puede entrar ni usar la sesión', async () => {
+    await request('POST', '/api/users', { username: 'Ana', email: 'ana@correo.com', password: 'secreta-1' });
+    const login = await request('POST', '/api/auth/login', { email: 'ana@correo.com', password: 'secreta-1' });
+    const { token } = ((await login.json()) as { data: { token: string } }).data;
+
+    const missing = await request('DELETE', '/api/profile', {}, token);
+    expect(missing.status).toBe(400);
+    expect(((await missing.json()) as { message: string }).message).toBe('Escribe tu contraseña para confirmar');
+
+    const wrong = await request('DELETE', '/api/profile', { password: 'otra-cosa' }, token);
+    expect(wrong.status).toBe(400);
+    expect(await User.countDocuments()).toBe(1);
+
+    expect((await request('DELETE', '/api/profile', { password: 'secreta-1' }, token)).status).toBe(200);
+    expect(await User.countDocuments()).toBe(0);
+    expect((await request('GET', '/api/profile', undefined, token)).status).toBe(401);
+    expect(
+      (await request('POST', '/api/auth/login', { email: 'ana@correo.com', password: 'secreta-1' })).status
+    ).not.toBe(200);
+  });
+});

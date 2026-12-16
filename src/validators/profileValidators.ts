@@ -16,3 +16,10 @@ export const updateProfileSchema = z.object({
 });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+const DELETE_ACCOUNT_PASSWORD_MESSAGE = 'Escribe tu contraseña para confirmar';
+
+/** DELETE /api/profile: confirmar con la contraseña actual. */
+export const deleteAccountSchema = z.object({
+  password: z.string({ error: DELETE_ACCOUNT_PASSWORD_MESSAGE }).min(1, DELETE_ACCOUNT_PASSWORD_MESSAGE).max(200),
+});
