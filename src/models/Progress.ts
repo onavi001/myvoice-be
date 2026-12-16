@@ -36,4 +36,7 @@ const ProgressSchema: Schema = new Schema({
   completed: { type: Boolean, default: false },
 });
 
+// Casi todas las consultas filtran por usuario y fecha (historial, actividad para el coach, AI Coach).
+ProgressSchema.index({ userId: 1, date: -1 });
+
 export default model<IProgress>('Progress', ProgressSchema);

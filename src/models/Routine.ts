@@ -27,4 +27,9 @@ const RoutineSchema: Schema = new Schema<IRoutine>({
   updatedAt: { type: Date, default: Date.now },
 });
 
+RoutineSchema.index({ userId: 1 });
+RoutineSchema.index({ couchId: 1 });
+// Para comprobar a qué rutina pertenece un día al editarlo o borrarlo.
+RoutineSchema.index({ days: 1 });
+
 export default model<IRoutine>('Routine', RoutineSchema);
