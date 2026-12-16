@@ -52,3 +52,38 @@ describe('objetivos del perfil', () => {
     expect(await savedGoals(user.id)).toEqual(['Fuerza']);
   });
 });
+
+describe('nombre y correo del perfil', () => {
+  it('guarda el nombre sin espacios alrededor y uno en blanco no lo borra', async () => {
+    const user = await createUser();
+    await updateProfileService(user.id, { username: '  Ana López  ' });
+    expect((await User.findById(user.id).lean())?.username).toBe('Ana López');
+
+    await updateProfileService(user.id, { username: '   ' });
+    expect((await User.findById(user.id).lean())?.username).toBe('Ana López');
+  });
+
+  it('rechaza un nombre nuevo de más de 80 caracteres o un correo nuevo inválido', async () => {
+    const user = await createUser();
+    expect(await updateProfileService(user.id, { username: 'a'.repeat(81) })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'El nombre no puede exceder 80 caracteres',
+    });
+    for (const email of ['no-es-correo', 'ana@x', 'a b@x.y', `${'a'.repeat(250)}@x.yz`]) {
+      expect(await updateProfileService(user.id, { email })).toEqual({
+        ok: false,
+        status: 400,
+        message: 'Ingresa un correo válido',
+      });
+    }
+    expect(await User.findById(user.id).lean()).toMatchObject({ username: 'ana', email: 'ana@x.y' });
+  });
+
+  it('un nombre o correo antiguos que no cumplen la regla no impiden guardar el resto si no cambian', async () => {
+    const user = await createUser({ username: 'b'.repeat(90), email: 'legacy' });
+    const result = await updateProfileService(user.id, { username: 'b'.repeat(90), email: 'LEGACY', bio: 'Hola' });
+    expect(result.ok).toBe(true);
+    expect((await User.findById(user.id).lean())?.bio).toBe('Hola');
+  });
+});
