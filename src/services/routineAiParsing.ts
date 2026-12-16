@@ -59,29 +59,70 @@ export function daysFromGroqContent(content: string | null): Array<ReturnType<ty
   return groqResult.days.map((day, index) => normalizeGeneratedDay(day, index));
 }
 
-export function normalizeGeneratedDay(day: GeneratedDay, dayIndex: number) {
-  const exercises = Array.isArray(day.exercises) ? day.exercises : [];
+// La IA no siempre respeta el formato: puede mandar números con decimales o negativos, números como texto,
+// listas con valores que no son texto o elementos null. Todo lo que sale de aquí se guarda después con los
+// validadores de rutinas y ejercicios, así que tiene que cumplirlos.
+const MAX_SETS = 100;
+const MAX_REPS = 1000;
+
+function toNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '') return Number(value);
+  return Number.NaN;
+}
+
+function toCount(value: unknown, fallback: number, max: number): number {
+  const count = Math.round(toNumber(value));
+  return Number.isFinite(count) && count >= 1 && count <= max ? count : fallback;
+}
+
+function toText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function toTextList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(toText).filter(Boolean) : [];
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** Campos de un ejercicio generado por la IA, listos para guardarse. Un texto suelto se toma como el nombre. */
+export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
+  const exercise = typeof raw === 'string' ? { name: raw } : asRecord(raw);
+  const weight = toNumber(exercise.weight);
+  return {
+    name: toText(exercise.name) || fallbackName,
+    muscleGroup: toTextList(exercise.muscleGroup),
+    sets: toCount(exercise.sets, 3, MAX_SETS),
+    reps: toCount(exercise.reps, 10, MAX_REPS),
+    repsUnit: exercise.repsUnit === 'seconds' ? ('seconds' as const) : ('count' as const),
+    weightUnit: exercise.weightUnit === 'lb' ? ('lb' as const) : ('kg' as const),
+    weight: Number.isFinite(weight) && weight >= 0 ? weight : 0,
+    rest: toText(exercise.rest) || '60',
+    tips: toTextList(exercise.tips),
+    notes: toText(exercise.notes),
+    circuitId: toText(exercise.circuitId),
+  };
+}
+
+export function normalizeGeneratedDay(rawDay: GeneratedDay, dayIndex: number) {
+  const day = asRecord(rawDay);
+  const exercises = Array.isArray(day.exercises) ? day.exercises.filter((e) => e !== null && e !== undefined) : [];
   return {
     _id: new mongoose.Types.ObjectId().toString(),
-    dayName: day.dayName?.trim() || `Dia ${dayIndex + 1}`,
-    explanation: day.explanation?.trim() || '',
-    warmupOptions: Array.isArray(day.warmupOptions) ? day.warmupOptions.filter(Boolean) : [],
-    musclesWorked: Array.isArray(day.musclesWorked) ? day.musclesWorked.filter(Boolean) : [],
+    dayName: toText(day.dayName) || `Dia ${dayIndex + 1}`,
+    explanation: toText(day.explanation),
+    warmupOptions: toTextList(day.warmupOptions),
+    musclesWorked: toTextList(day.musclesWorked),
     exercises: exercises.map((exercise, exerciseIndex) => ({
       _id: new mongoose.Types.ObjectId().toString(),
-      name: exercise.name?.trim() || `Ejercicio ${exerciseIndex + 1}`,
-      muscleGroup: Array.isArray(exercise.muscleGroup) ? exercise.muscleGroup.filter(Boolean) : [],
-      sets: Number.isFinite(exercise.sets) && exercise.sets > 0 ? exercise.sets : 3,
-      reps: Number.isFinite(exercise.reps) && exercise.reps > 0 ? exercise.reps : 10,
-      repsUnit: exercise.repsUnit === 'seconds' ? 'seconds' : 'count',
-      weightUnit: exercise.weightUnit === 'lb' ? 'lb' : 'kg',
-      weight: Number.isFinite(exercise.weight) ? exercise.weight : 0,
-      rest: exercise.rest?.toString() || '60',
-      tips: Array.isArray(exercise.tips) ? exercise.tips.filter(Boolean) : [],
+      ...normalizeAiExerciseFields(exercise, `Ejercicio ${exerciseIndex + 1}`),
       completed: false,
       videos: [],
-      notes: exercise.notes || '',
-      circuitId: exercise.circuitId || '',
     })),
   };
 }

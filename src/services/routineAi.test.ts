@@ -6,6 +6,7 @@ import {
   parseGroqJSONContent,
   type GeneratedDay,
 } from './routineAiParsing';
+import { dayInputSchema } from '../validators/routineValidators';
 
 vi.mock('./groqService', () => ({ requestGroqJson: vi.fn(), requestGroqJsonWithVision: vi.fn() }));
 const { requestGroqJson } = await import('./groqService');
@@ -44,6 +45,66 @@ describe('normalizeGeneratedDay', () => {
       videos: [],
     });
     expect(normalized.exercises[0]._id).toMatch(/^[a-f0-9]{24}$/);
+  });
+});
+
+describe('valores raros de la IA', () => {
+  // Lo que devuelve la IA se guarda después tal cual con el validador de rutinas: tiene que pasarlo.
+  const messyDay = {
+    dayName: 7,
+    explanation: null,
+    warmupOptions: ['Movilidad', 3, null, ''],
+    musclesWorked: 'Piernas',
+    exercises: [
+      null,
+      'Sentadilla',
+      {
+        name: 12,
+        muscleGroup: ['Piernas', 5, null],
+        sets: 3.6,
+        reps: '12',
+        weight: -5,
+        rest: 90,
+        tips: ['Espalda recta', 1, null],
+        notes: 4,
+        circuitId: { id: 'a' },
+      },
+      { name: 'Zancada', sets: 0.4, reps: 1e9, weight: '20', rest: '', tips: 'no es lista' },
+    ],
+  } as unknown as GeneratedDay;
+
+  it('normalizeGeneratedDay produce un día que el validador de rutinas acepta', () => {
+    const normalized = normalizeGeneratedDay(messyDay, 0);
+    const parsed = dayInputSchema.safeParse(normalized);
+    expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
+    expect(normalized.dayName).toBe('7');
+    expect(normalized.warmupOptions).toEqual(['Movilidad', '3']);
+    expect(normalized.exercises).toHaveLength(3);
+    expect(normalized.exercises[0]).toMatchObject({ name: 'Sentadilla', sets: 3, reps: 10 });
+    expect(normalized.exercises[1]).toMatchObject({
+      name: '12',
+      muscleGroup: ['Piernas', '5'],
+      sets: 4,
+      reps: 12,
+      weight: 0,
+      rest: '90',
+      tips: ['Espalda recta', '1'],
+      notes: '4',
+      circuitId: '',
+    });
+    expect(normalized.exercises[2]).toMatchObject({
+      name: 'Zancada',
+      sets: 3,
+      reps: 10,
+      weight: 20,
+      rest: '60',
+      tips: [],
+    });
+  });
+
+  it('un día que no es objeto no rompe la generación', () => {
+    const parsed = dayInputSchema.safeParse(normalizeGeneratedDay(null as unknown as GeneratedDay, 1));
+    expect(parsed.success).toBe(true);
   });
 });
 

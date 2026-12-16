@@ -3,6 +3,7 @@ import Day from '../models/Day';
 import Routine from '../models/Routine';
 import { buildRoutineAccessQuery } from './routineService';
 import { requestGroqJson } from './groqService';
+import { normalizeAiExerciseFields } from './routineAiParsing';
 import type { GenerateExercisesInput } from '../validators/exerciseValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
@@ -42,7 +43,7 @@ async function userOwnsExercise(userId: string, exerciseId: string) {
   return Boolean(routine?._id);
 }
 
-function parseAlternativesJson(content: string): ExerciseAlternative[] {
+export function parseAlternativesJson(content: string): ExerciseAlternative[] {
   const cleaned = content
     .replace(/```json/gi, '')
     .replace(/```/g, '')
@@ -75,22 +76,16 @@ function parseAlternativesJson(content: string): ExerciseAlternative[] {
       : [];
 
   return list
-    .filter((item) => item && typeof item.name === 'string' && item.name.trim())
+    .filter((item) => typeof item?.name === 'string' && item.name.trim())
     .map((item) => normalizeAlternative(item));
 }
 
-function normalizeAlternative(raw: Partial<ExerciseAlternative>): ExerciseAlternative {
-  return {
-    name: raw.name?.trim() || 'Ejercicio alternativo',
-    sets: Number.isFinite(raw.sets) && (raw.sets as number) > 0 ? (raw.sets as number) : 3,
-    reps: Number.isFinite(raw.reps) && (raw.reps as number) > 0 ? (raw.reps as number) : 10,
-    repsUnit: raw.repsUnit === 'seconds' ? 'seconds' : 'count',
-    weightUnit: raw.weightUnit === 'lb' ? 'lb' : 'kg',
-    weight: Number.isFinite(raw.weight) ? (raw.weight as number) : 0,
-    rest: raw.rest?.toString() || '60',
-    tips: Array.isArray(raw.tips) ? raw.tips.filter(Boolean) : [],
-    muscleGroup: Array.isArray(raw.muscleGroup) ? raw.muscleGroup.filter(Boolean) : [],
-  };
+function normalizeAlternative(raw: unknown): ExerciseAlternative {
+  const { name, sets, reps, repsUnit, weightUnit, weight, rest, tips, muscleGroup } = normalizeAiExerciseFields(
+    raw,
+    'Ejercicio alternativo'
+  );
+  return { name, sets, reps, repsUnit, weightUnit, weight, rest, tips, muscleGroup };
 }
 
 function buildFallbackAlternatives(
