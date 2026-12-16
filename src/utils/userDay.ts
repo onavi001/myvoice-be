@@ -35,3 +35,11 @@ export function localDaysBetween(earlier: Date, later: Date, timezoneOffset?: nu
   const dayNumber = (date: Date) => Math.floor(toLocalWallClock(date, timezoneOffset).getTime() / DAY_MS);
   return dayNumber(later) - dayNumber(earlier);
 }
+
+/** Inicio (00:00) y fin (23:59:59.999) del día del usuario, y su día de la semana (0 domingo). */
+export function localDayBounds(now: Date, timezoneOffset?: number): { start: Date; end: Date; weekday: number } {
+  const local = toLocalWallClock(now, timezoneOffset);
+  const startMs =
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + offsetMs(now, timezoneOffset);
+  return { start: new Date(startMs), end: new Date(startMs + DAY_MS - 1), weekday: local.getUTCDay() };
+}

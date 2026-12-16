@@ -9,37 +9,39 @@ import '../models/Exercise';
 
 vi.mock('./groqService', () => ({ requestGroqText: vi.fn() }));
 const { requestGroqText } = await import('./groqService');
-const { generateChatBotReply, userDayBounds } = await import('./chatBotService');
+const { generateChatBotReply } = await import('./chatBotService');
+const { localDayBounds, parseTimezoneOffset } = await import('../utils/userDay');
 const { chatBotRequestSchema } = await import('../validators/chatBotValidators');
 
 const MEXICO = 360; // getTimezoneOffset() en Ciudad de México (UTC-6)
 const MADRID = -60; // UTC+1
 
-describe('userDayBounds', () => {
+describe('localDayBounds', () => {
   it('calcula el día local del usuario a partir de su desfase', () => {
     // 01:30 UTC del 16 = 19:30 del 15 en México y 02:30 del 16 en Madrid.
     const now = new Date('2026-12-16T01:30:00Z');
-    expect(userDayBounds(MEXICO, now)).toEqual({
+    expect(localDayBounds(now, MEXICO)).toEqual({
       start: new Date('2026-12-15T06:00:00Z'),
       end: new Date('2026-12-16T05:59:59.999Z'),
       weekday: 2, // martes 15
     });
-    expect(userDayBounds(MADRID, now)).toEqual({
+    expect(localDayBounds(now, MADRID)).toEqual({
       start: new Date('2026-12-15T23:00:00Z'),
       end: new Date('2026-12-16T22:59:59.999Z'),
       weekday: 3, // miércoles 16
     });
-    expect(userDayBounds(0, now).start).toEqual(new Date('2026-12-16T00:00:00Z'));
+    expect(localDayBounds(now, 0).start).toEqual(new Date('2026-12-16T00:00:00Z'));
     // Extremos reales: UTC-12 y UTC+14.
-    expect(userDayBounds(720, now).start).toEqual(new Date('2026-12-15T12:00:00Z'));
-    expect(userDayBounds(-840, now).start).toEqual(new Date('2026-12-15T10:00:00Z'));
+    expect(localDayBounds(now, 720).start).toEqual(new Date('2026-12-15T12:00:00Z'));
+    expect(localDayBounds(now, -840).start).toEqual(new Date('2026-12-15T10:00:00Z'));
   });
 
   it('sin un desfase válido usa el día del servidor', () => {
     const now = new Date('2026-12-16T01:30:00Z');
-    const server = userDayBounds(now.getTimezoneOffset(), now);
-    for (const invalid of [undefined, null, '360', 1.5, 721, -841, Number.NaN]) {
-      expect(userDayBounds(invalid, now), String(invalid)).toEqual(server);
+    const server = localDayBounds(now, now.getTimezoneOffset());
+    expect(localDayBounds(now)).toEqual(server);
+    for (const invalid of [undefined, null, 'abc', 1.5, 721, -841, Number.NaN]) {
+      expect(localDayBounds(now, parseTimezoneOffset(invalid)), String(invalid)).toEqual(server);
     }
   });
 });
