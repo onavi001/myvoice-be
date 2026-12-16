@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import User from '../models/Users';
 import { signSessionToken } from '../utils/sessionToken';
 import { parseGoals } from '../utils/goals';
+import { emailFilter, normalizeEmail } from '../utils/emailLookup';
 import type { UpdateProfileInput } from '../validators/profileValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
@@ -18,12 +19,13 @@ export async function updateProfileService(
   userId: string,
   payload: UpdateProfileInput
 ): Promise<ServiceResult<unknown>> {
-  const { username, email, password, oldPassword, bio, goals, notes } = payload;
+  const { username, password, oldPassword, bio, goals, notes } = payload;
+  const email = payload.email ? normalizeEmail(payload.email) : payload.email;
   const user = await User.findById(userId).select('+sessionVersion');
   if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
 
-  if (email && email !== user.email) {
-    const existingUser = await User.findOne({ email, _id: { $ne: userId } });
+  if (email && email !== normalizeEmail(user.email)) {
+    const existingUser = await User.findOne({ email: emailFilter(email), _id: { $ne: userId } });
     if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };
   }
 

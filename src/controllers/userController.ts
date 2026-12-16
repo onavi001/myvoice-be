@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import { passwordIssueMessage, signUpSchema } from '../validators/authValidators';
+import { emailFilter } from '../utils/emailLookup';
 
 // Obtener todos los usuarios (solo admin)
 export const getUsers = async (req: Request, res: Response) => {
@@ -23,7 +24,7 @@ export const createUser = async (req: Request, res: Response) => {
   }
   const { username, email, password } = parsed.data;
   try {
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: emailFilter(email) });
     if (existingUser) {
       return sendError(res, 400, 'El usuario ya existe');
     }

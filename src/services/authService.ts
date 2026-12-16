@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/Users';
 import { APP_URL, JWT_SECRET } from '../config';
 import { sendEmail } from '../utils/email';
+import { emailFilter } from '../utils/emailLookup';
 import {
   isSessionVersionCurrent,
   shouldRenewSessionToken,
@@ -18,7 +19,10 @@ export async function loginUser(
   password: string
 ): Promise<ServiceResult<{ token: string; user: unknown }>> {
   // Mismo mensaje si el correo no existe o la contraseña no coincide: no revela qué correos están registrados.
-  const user = await User.findOne({ email }).select('+sessionVersion');
+  // Primero el correo exacto; si no, sin distinguir mayúsculas (cuentas antiguas guardadas tal como se escribieron).
+  const user =
+    (await User.findOne({ email }).select('+sessionVersion')) ??
+    (await User.findOne({ email: emailFilter(email) }).select('+sessionVersion'));
   const isMatch = user ? await bcrypt.compare(password, user.password) : false;
   if (!user || !isMatch) return { ok: false, status: 401, message: 'Correo o contraseña incorrectos' };
 
@@ -51,7 +55,7 @@ export async function verifyAuthToken(token: string): Promise<ServiceResult<{ us
 }
 
 export async function issueResetPassword(email: string): Promise<ServiceResult<null>> {
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email: emailFilter(email) });
   if (!user) return { ok: true, data: null };
 
   const resetToken = crypto.randomBytes(32).toString('hex');
