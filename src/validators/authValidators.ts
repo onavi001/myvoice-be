@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Exigir strings impide que un objeto como { "$ne": null } llegue a un filtro de Mongo.
-const email = z.string().trim().min(1).max(254);
+const email = z.string().trim().toLowerCase().min(1).max(254);
 
 // Para entrar vale cualquier contraseña guardada: las cuentas creadas antes de la regla siguen pudiendo entrar.
 const password = z.string().min(1).max(200);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import User from '../models/Users';
 import { ensureCoachCode } from './coachHelpers';
+import { emailFilter } from '../utils/emailLookup';
 
 type ServiceError = { ok: false; status: number; message: string; details?: unknown };
 type ServiceOk<T> = { ok: true; data: T };
@@ -20,7 +21,7 @@ const UserUpdateSchema = z
   .object({
     name: userName.optional(),
     username: userName.optional(),
-    email: z.string().trim().email().max(254),
+    email: z.string().trim().toLowerCase().email().max(254),
     role: z.enum(['user', 'coach', 'admin']),
   })
   .refine((data) => Boolean(data.name ?? data.username), {
@@ -72,7 +73,7 @@ export async function updateUserService(
   const targetUser = await User.findById(targetUserId);
   if (!targetUser) return { ok: false, status: 404, message: 'Usuario no encontrado' };
 
-  const existingUser = await User.findOne({ email, _id: { $ne: targetUserId } });
+  const existingUser = await User.findOne({ email: emailFilter(email), _id: { $ne: targetUserId } });
   if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };
 
   // Sin ningún admin nadie podría volver a administrar la app (ni devolver el rol).
