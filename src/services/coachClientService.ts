@@ -50,7 +50,8 @@ async function buildClientActivitySummaries(
   for (const row of latestSessions) {
     const clientKey = row._id.toString();
     const lastSessionAt = new Date(row.lastSessionAt).toISOString();
-    const daysSinceLastSession = localDaysBetween(new Date(row.lastSessionAt), now, timezoneOffset);
+    // La fecha del progreso la elige la app: una futura cuenta como de hoy.
+    const daysSinceLastSession = Math.max(0, localDaysBetween(new Date(row.lastSessionAt), now, timezoneOffset));
     result.set(clientKey, {
       lastSessionAt,
       daysSinceLastSession,

@@ -109,6 +109,16 @@ describe('actividad de los clientes · día del coach', () => {
   });
 });
 
+describe('actividad de los clientes · fechas futuras', () => {
+  it('una sesión registrada con fecha futura cuenta como de hoy, no como "hace -1 días"', async () => {
+    const coach = await clientWithSessions(['2026-12-18T15:00:00Z']);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-16T14:00:00Z'));
+
+    expect(await activity(coach.id, MEXICO)).toMatchObject({ daysSinceLastSession: 0 });
+  });
+});
+
 describe('GET /api/clients', () => {
   it('usa el desfase que la app manda en la URL', async () => {
     const coach = await clientWithSessions(['2026-12-15T02:00:00Z', '2026-12-15T13:00:00Z']);
