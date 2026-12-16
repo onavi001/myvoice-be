@@ -198,9 +198,16 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
     ownDays.flatMap((day) => (day.exercises as unknown as mongoose.Types.ObjectId[]).map((id) => id.toString()))
   );
 
+  // Cada documento se reutiliza una sola vez: si el mismo _id llega repetido, las demás veces se guarda una
+  // copia nueva, para no dejar el mismo día o ejercicio dos veces en la rutina.
+  const usedDayIds = new Set<string>();
+  const usedExerciseIds = new Set<string>();
+
   const nextDayIds: mongoose.Types.ObjectId[] = [];
   for (const incomingDay of days) {
-    let dayDoc = (incomingDay._id && ownDayById.get(incomingDay._id)) || null;
+    const reuseDay = Boolean(incomingDay._id && !usedDayIds.has(incomingDay._id));
+    let dayDoc = (reuseDay && incomingDay._id && ownDayById.get(incomingDay._id)) || null;
+    if (dayDoc) usedDayIds.add(dayDoc._id.toString());
 
     if (!dayDoc) {
       dayDoc = new Day({
@@ -219,8 +226,11 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 
     const nextExerciseIds: mongoose.Types.ObjectId[] = [];
     for (const incomingExercise of incomingDay.exercises || []) {
-      const isOwnExercise = Boolean(incomingExercise._id && ownExerciseIds.has(incomingExercise._id));
+      const isOwnExercise = Boolean(
+        incomingExercise._id && ownExerciseIds.has(incomingExercise._id) && !usedExerciseIds.has(incomingExercise._id)
+      );
       let exerciseDoc = isOwnExercise ? await Exercise.findById(incomingExercise._id) : null;
+      if (exerciseDoc) usedExerciseIds.add(exerciseDoc._id.toString());
       if (!exerciseDoc) {
         exerciseDoc = new Exercise({
           name: incomingExercise.name || 'Ejercicio',
@@ -251,6 +261,13 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 
   routine.days = nextDayIds;
   await routine.save();
+
+  // Los días y ejercicios que se quitaron al editar ya no los usa ninguna rutina: se borran, igual que al
+  // eliminar un día, un ejercicio o la rutina entera.
+  const removedDayIds = ownDays.map((day) => day._id.toString()).filter((id) => !usedDayIds.has(id));
+  const removedExerciseIds = [...ownExerciseIds].filter((id) => !usedExerciseIds.has(id));
+  if (removedExerciseIds.length > 0) await Exercise.deleteMany({ _id: { $in: removedExerciseIds } });
+  if (removedDayIds.length > 0) await Day.deleteMany({ _id: { $in: removedDayIds } });
   return routine;
 }
 
