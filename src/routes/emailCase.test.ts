@@ -125,3 +125,20 @@ describe('correos sin distinguir mayúsculas', () => {
     expect((await User.findById(ana.id).lean())?.email).toBe('ana@correo.com');
   });
 });
+
+describe('registro con un correo inválido', () => {
+  it('rechaza el registro y explica que el correo no es válido', async () => {
+    for (const email of ['ana', 'ana@correo', 'ana @correo.com']) {
+      const res = await request('POST', '/api/users', { username: 'Ana', email, password: 'secreta-1' });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { message: string }).message).toBe('Ingresa un correo válido');
+    }
+    expect(await User.countDocuments()).toBe(0);
+  });
+
+  it('una cuenta antigua con un correo sin formato sigue pudiendo entrar', async () => {
+    await legacyUser('ana');
+    const login = await request('POST', '/api/auth/login', { email: 'ana', password: 'secreta-1' });
+    expect(login.status).toBe(200);
+  });
+});
