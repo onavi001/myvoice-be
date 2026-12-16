@@ -9,7 +9,7 @@ import Exercise from '../models/Exercise';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
 import User from '../models/Users';
-import '../models/Video';
+import Video from '../models/Video';
 import {
   acceptCoachRequestService,
   assignClientRoutineService,
@@ -143,6 +143,23 @@ describe('vista del coach', () => {
     expect(row).toMatchObject({ _id: client.id, username: 'cliente', assignedRoutineCount: 1 });
     expect(row.activity).toMatchObject({ daysSinceLastSession: 0, weekTrainingDays: 1 });
     expect(row).not.toHaveProperty('email');
+  });
+
+  it('la copia asignada conserva los videos que eligió el coach', async () => {
+    const { coach, client } = await linkedPair();
+    const video = await Video.create({ url: 'https://www.youtube.com/embed/aaaaaaaaaaa', isCurrent: true });
+    const sourceId = await createRoutineWithRelations({
+      userId: coach.id,
+      name: 'Con videos',
+      days: [{ dayName: 'Día 1', exercises: [{ name: 'Sentadilla', videos: [video.id] }] }],
+    });
+
+    await assignClientRoutineService(coach.id, client.id, sourceId, 'Para ti');
+
+    const copy = await Routine.findOne({ userId: client._id }).lean();
+    const day = await Day.findById(copy!.days[0]).lean();
+    const exercise = await Exercise.findById(day!.exercises[0]).lean();
+    expect(exercise!.videos.map(String)).toEqual([video.id]);
   });
 
   it('asigna una copia de su rutina con mensaje, solo a sus clientes y solo rutinas propias', async () => {
