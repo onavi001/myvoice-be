@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { parseTimezoneOffset } from '../utils/userDay';
 import { bodyIdSchema } from '../validators/coachValidators';
 import { isDateString } from '../validators/progressValidators';
 import { isObjectIdString } from '../utils/objectId';
@@ -184,7 +185,7 @@ export const listClients = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const result = await listClientsService(userId);
+    const result = await listClientsService(userId, parseTimezoneOffset(req.query.timezoneOffset));
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Clientes obtenidos correctamente', result.data);
   } catch (error) {

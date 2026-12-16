@@ -9,25 +9,11 @@ import { createRoutineWithRelations } from './routineService';
 import { CLIENT_PROFILE_SELECT, coachNotesFor, serializeClientForCoach } from './coachSerializers';
 import { parseGoals } from '../utils/goals';
 import type { ServiceResult } from './serviceResult';
-
-function localDateKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function mondayOfCurrentWeek(now = new Date()): Date {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
+import { localDateKey, localDaysBetween, startOfLocalWeek } from '../utils/userDay';
 
 async function buildClientActivitySummaries(
-  clientIds: mongoose.Types.ObjectId[]
+  clientIds: mongoose.Types.ObjectId[],
+  timezoneOffset?: number
 ): Promise<
   Map<string, { lastSessionAt: string | null; daysSinceLastSession: number | null; weekTrainingDays: number }>
 > {
@@ -37,7 +23,8 @@ async function buildClientActivitySummaries(
   >();
   if (clientIds.length === 0) return result;
 
-  const weekStart = mondayOfCurrentWeek();
+  const now = new Date();
+  const weekStart = startOfLocalWeek(now, timezoneOffset);
   const [latestSessions, weekEntries] = await Promise.all([
     Progress.aggregate<{ _id: mongoose.Types.ObjectId; lastSessionAt: Date }>([
       { $match: { userId: { $in: clientIds }, completed: true } },
@@ -57,14 +44,14 @@ async function buildClientActivitySummaries(
   for (const entry of weekEntries) {
     const clientKey = entry.userId.toString();
     if (!weekDaysByClient.has(clientKey)) weekDaysByClient.set(clientKey, new Set());
-    weekDaysByClient.get(clientKey)!.add(localDateKey(new Date(entry.date)));
+    weekDaysByClient.get(clientKey)!.add(localDateKey(new Date(entry.date), timezoneOffset));
   }
 
-  const now = Date.now();
   for (const row of latestSessions) {
     const clientKey = row._id.toString();
     const lastSessionAt = new Date(row.lastSessionAt).toISOString();
-    const daysSinceLastSession = Math.floor((now - new Date(row.lastSessionAt).getTime()) / 86400000);
+    // La fecha del progreso la elige la app: una futura cuenta como de hoy.
+    const daysSinceLastSession = Math.max(0, localDaysBetween(new Date(row.lastSessionAt), now, timezoneOffset));
     result.set(clientKey, {
       lastSessionAt,
       daysSinceLastSession,
@@ -82,10 +69,11 @@ async function buildClientActivitySummaries(
   return result;
 }
 
-export async function listClientsService(coachId: string): Promise<ServiceResult<unknown[]>> {
+/** `timezoneOffset`: el de la app del coach, para contar la actividad en sus días (ver utils/userDay). */
+export async function listClientsService(coachId: string, timezoneOffset?: number): Promise<ServiceResult<unknown[]>> {
   const clients = await User.find({ coachId }).select(CLIENT_PROFILE_SELECT).lean();
   const clientIds = clients.map((c) => c._id);
-  const activityByClient = await buildClientActivitySummaries(clientIds);
+  const activityByClient = await buildClientActivitySummaries(clientIds, timezoneOffset);
 
   const enriched = await Promise.all(
     clients.map(async (client) => {
