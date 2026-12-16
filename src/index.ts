@@ -20,7 +20,7 @@ import clientRoutes from './routes/clientRoutes';
 import chatBotRoutes from './routes/chatBotRoutes';
 import appRoutes from './routes/appRoutes';
 import feedbackRoutes from './routes/feedbackRoutes';
-import { errorHandler } from './middleware/errorHandler';
+import { apiNotFound, errorHandler } from './middleware/errorHandler';
 import { createCorsOptions } from './utils/corsOptions';
 
 const app = express();
@@ -195,6 +195,7 @@ app.use('/api/clients', clientRoutes);
 app.use('/api/chatBot', chatBotRoutes);
 app.use('/api/app', appRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api', apiNotFound);
 
 app.use(errorHandler);
 
