@@ -237,6 +237,20 @@ describe('vista del coach', () => {
   });
 });
 
+describe('notas compartidas del cliente', () => {
+  it('rechaza con 400 unas notas que no son texto, sin tocar las guardadas', async () => {
+    const { coach, client } = await linkedPair();
+    await updateClientProfileService(coach.id, client.id, { notes: 'Rodilla sensible' });
+
+    const result = await updateClientProfileService(coach.id, client.id, {
+      notes: { $set: 'x' } as unknown as string,
+    });
+
+    expect(result).toEqual({ ok: false, status: 400, message: 'Las notas deben ser texto' });
+    expect((await User.findById(client.id).lean())?.notes).toBe('Rodilla sensible');
+  });
+});
+
 describe('vista del atleta', () => {
   it('pasa de sin coach a pendiente a asignado, y marca asignaciones vistas', async () => {
     const coach = await createUser('coach', 'coach');

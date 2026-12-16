@@ -119,8 +119,11 @@ export const COACH_NOTES_MAX = 2000;
 export async function updateClientProfileService(
   coachId: string,
   clientId: string,
-  updates: { goals?: unknown; notes?: string; coachNotes?: unknown }
+  updates: { goals?: unknown; notes?: unknown; coachNotes?: unknown }
 ): Promise<ServiceResult<unknown>> {
+  if (updates.notes !== undefined && typeof updates.notes !== 'string') {
+    return { ok: false, status: 400, message: 'Las notas deben ser texto' };
+  }
   if (updates.coachNotes !== undefined) {
     if (typeof updates.coachNotes !== 'string') {
       return { ok: false, status: 400, message: 'Las notas privadas deben ser texto' };
@@ -134,7 +137,7 @@ export async function updateClientProfileService(
   if (updates.goals !== undefined) {
     if (typeof updates.goals === 'string' || Array.isArray(updates.goals)) client.goals = parseGoals(updates.goals);
   }
-  if (updates.notes !== undefined) client.notes = updates.notes;
+  if (typeof updates.notes === 'string') client.notes = updates.notes;
   if (typeof updates.coachNotes === 'string') {
     client.coachNotes = { coachId: new mongoose.Types.ObjectId(coachId), text: updates.coachNotes };
   }
