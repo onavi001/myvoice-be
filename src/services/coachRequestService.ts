@@ -101,6 +101,9 @@ export async function getCoachRequestsService(userId: string): Promise<ServiceRe
 export async function acceptCoachRequestService(coachId: string, clientId: string): Promise<ServiceResult<unknown>> {
   const coach = await User.findById(coachId).lean();
   if (!coach) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  // Quien dejó de ser coach conserva las solicitudes que le enviaron, pero ya no puede responderlas.
+  if (coach.role !== 'coach')
+    return { ok: false, status: 403, message: 'Solo los coaches pueden responder solicitudes' };
 
   const limitCheck = await assertCoachCanAcceptClient(coachId);
   if (!limitCheck.ok) return { ok: false, status: limitCheck.status, message: limitCheck.message };
@@ -127,6 +130,9 @@ export async function acceptCoachRequestService(coachId: string, clientId: strin
 export async function rejectCoachRequestService(coachId: string, clientId: string): Promise<ServiceResult<unknown>> {
   const coach = await User.findById(coachId).lean();
   if (!coach) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  // Quien dejó de ser coach conserva las solicitudes que le enviaron, pero ya no puede responderlas.
+  if (coach.role !== 'coach')
+    return { ok: false, status: 403, message: 'Solo los coaches pueden responder solicitudes' };
 
   const request = await CoachRequest.findOne({ userId: clientId, coachId: coach._id, status: 'pending' });
   if (!request) return { ok: false, status: 404, message: 'Solicitud no encontrada' };

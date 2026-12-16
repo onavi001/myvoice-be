@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import AdminCoachRequest from '../models/AdminCoachRequest';
+import CoachRequest from '../models/CoachRequest';
 import User from '../models/Users';
 import { ensureCoachCode } from './coachHelpers';
 import { emailFilter } from '../utils/emailLookup';
@@ -97,6 +98,11 @@ export async function updateUserService(
 
   if (role === 'coach') {
     await ensureCoachCode(targetUserId);
+  }
+
+  // Nadie podría responder las solicitudes pendientes de quien deja de ser coach, y bloquearían a esos atletas.
+  if (targetUser.role === 'coach' && role !== 'coach') {
+    await CoachRequest.updateMany({ coachId: targetUserId, status: 'pending' }, { $set: { status: 'rejected' } });
   }
 
   return {
