@@ -188,6 +188,7 @@ export async function assignClientRoutineService(
     tips?: string[];
     notes?: string;
     circuitId?: string;
+    videos?: mongoose.Types.ObjectId[];
   };
   type PopulatedDay = {
     dayName: string;
@@ -215,6 +216,9 @@ export async function assignClientRoutineService(
       notes: exercise.notes,
       circuitId: exercise.circuitId,
       completed: false,
+      // Los videos que eligió el coach se comparten (son referencias): sin ellos, la app del cliente volvía a
+      // buscarlos en YouTube.
+      videos: (exercise.videos ?? []).map(String),
     })),
   }));
 
