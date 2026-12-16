@@ -136,6 +136,23 @@ describe('ids y fechas mal formados', () => {
     expect(await Progress.countDocuments()).toBe(1);
   });
 
+  it('rechaza fechas futuras, con margen para zonas horarias y relojes adelantados', async () => {
+    const token = signSessionToken(await createUser('ana'));
+    const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+    const future = await request('POST', '/api/progress', token, body({ date: inHours(72) }));
+    expect(future.status).toBe(400);
+    expect(await Progress.countDocuments()).toBe(0);
+
+    // Hoy en UTC+14, o un reloj algo adelantado: se acepta.
+    const created = await request('POST', '/api/progress', token, body({ date: inHours(20) }));
+    expect(created.status).toBe(201);
+
+    const { data } = (await created.json()) as { data: { _id: string } };
+    expect((await request('PUT', `/api/progress/${data._id}`, token, { date: inHours(72) })).status).toBe(400);
+    expect((await request('PUT', `/api/progress/${data._id}`, token, { date: inHours(-24) })).status).toBe(200);
+  });
+
   it('GET con filtros inválidos responde 400', async () => {
     const token = signSessionToken(await createUser('ana'));
     expect((await request('GET', '/api/progress?routineId=abc', token)).status).toBe(400);

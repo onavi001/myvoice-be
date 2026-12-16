@@ -3,6 +3,13 @@ import { isObjectIdString } from '../utils/objectId';
 
 export const isDateString = (value: string) => !Number.isNaN(Date.parse(value));
 
+/**
+ * Un registro no puede ser del futuro. Margen de 36 h: "hoy a las 23:59" en UTC+14 o un reloj adelantado siguen
+ * siendo válidos; lo de pasado mañana no.
+ */
+const MAX_FUTURE_MS = 36 * 3_600_000;
+const isNotFarFuture = (value: string) => Date.parse(value) <= Date.now() + MAX_FUTURE_MS;
+
 const objectId = z.string().refine(isObjectIdString, 'ID inválido');
 
 const progressFields = {
@@ -18,7 +25,11 @@ const progressFields = {
   weightUnit: z.enum(['kg', 'lb']),
   weight: z.number().nonnegative(),
   notes: z.string(),
-  date: z.string().refine(isDateString, 'Fecha inválida').optional(),
+  date: z
+    .string()
+    .refine(isDateString, 'Fecha inválida')
+    .refine(isNotFarFuture, 'La fecha no puede ser futura')
+    .optional(),
   completed: z.boolean(),
 };
 
