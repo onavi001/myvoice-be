@@ -5,6 +5,12 @@ import { requestGroqText } from './groqService';
 
 export const MAX_PROMPT_LENGTH = 500;
 const MAX_HISTORY_ITEMS = 3;
+/**
+ * El historial lo manda la app y solo se valida el tipo: sin recortar, cada mensaje podría ocupar todo el cuerpo de la
+ * petición (10 MB) y se enviaría entero a la IA. Las preguntas tienen el mismo límite que una nueva; las respuestas,
+ * margen de sobra para una respuesta normal del coach.
+ */
+export const MAX_HISTORY_RESPONSE_LENGTH = 4000;
 const FALLBACK_REPLY = 'No pude generar una respuesta en este momento. Intenta de nuevo en unos segundos.';
 
 type ChatHistoryItem = {
@@ -35,7 +41,11 @@ const normalizeHistory = (history: unknown): ChatHistoryItem[] => {
         typeof (item as ChatHistoryItem).query === 'string' &&
         typeof (item as ChatHistoryItem).response === 'string'
     )
-    .slice(-MAX_HISTORY_ITEMS);
+    .slice(-MAX_HISTORY_ITEMS)
+    .map((item) => ({
+      query: item.query.slice(0, MAX_PROMPT_LENGTH),
+      response: item.response.slice(0, MAX_HISTORY_RESPONSE_LENGTH),
+    }));
 };
 
 const getTodayBounds = () => {
