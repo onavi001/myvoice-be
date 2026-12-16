@@ -63,4 +63,7 @@ const UserSchema: Schema = new Schema<IUser>({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Los clientes de un coach.
+UserSchema.index({ coachId: 1 });
+
 export default model<IUser>('User', UserSchema);

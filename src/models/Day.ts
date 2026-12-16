@@ -18,4 +18,7 @@ const DaySchema: Schema = new Schema<IDay>({
   exercises: [{ type: Schema.Types.ObjectId, ref: 'Exercise' }],
 });
 
+// Para comprobar a qué día pertenece un ejercicio al editarlo o borrarlo.
+DaySchema.index({ exercises: 1 });
+
 export default model<IDay>('Day', DaySchema);
