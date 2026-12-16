@@ -232,6 +232,54 @@ describe('PUT /api/admin/users/:id', () => {
     expect((await requestCoach(other.id)).status).toBe(201);
   });
 
+  it('al quitarle el rol a un coach desvincula a sus clientes y les deja sus rutinas sin asignar', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const other = await createUser('mia', 'coach');
+    const client = await createUser('ana');
+    const otherClient = await createUser('eva');
+    await User.updateOne(
+      { _id: client._id },
+      { $set: { coachId: coach._id, coachNotes: { coachId: coach._id, text: 'rodilla' } } }
+    );
+    await User.updateOne({ _id: otherClient._id }, { $set: { coachId: other._id } });
+    const routine = await Routine.create({
+      userId: client._id,
+      name: 'Fuerza',
+      days: [],
+      couchId: coach._id,
+      coachMessage: 'Vamos',
+    });
+    const otherRoutine = await Routine.create({ userId: otherClient._id, name: 'Otra', days: [], couchId: other._id });
+    expect((await User.findById(client._id).select('+coachNotes').lean())?.coachNotes?.text).toBe('rodilla');
+
+    const res = await put(coach.id, { name: 'leo', email: 'leo@correo.com', role: 'user' }, signSessionToken(admin));
+    expect(res.status).toBe(200);
+
+    const updatedClient = await User.findById(client._id).select('+coachNotes').lean();
+    expect(updatedClient?.coachId).toBeUndefined();
+    expect(updatedClient?.coachNotes).toBeUndefined();
+    const updatedRoutine = await Routine.findById(routine._id).lean();
+    expect(updatedRoutine?.couchId).toBeUndefined();
+    expect(updatedRoutine?.coachMessage).toBeUndefined();
+    expect(updatedRoutine?.name).toBe('Fuerza');
+
+    // Los clientes de otros coaches no se tocan.
+    expect((await User.findById(otherClient._id).lean())?.coachId?.toString()).toBe(other.id);
+    expect((await Routine.findById(otherRoutine._id).lean())?.couchId?.toString()).toBe(other.id);
+  });
+
+  it('cambiar los datos de un coach sin quitarle el rol no desvincula a sus clientes', async () => {
+    const admin = await createUser('admin', 'admin');
+    const coach = await createUser('leo', 'coach');
+    const client = await createUser('ana');
+    await User.updateOne({ _id: client._id }, { $set: { coachId: coach._id } });
+
+    const res = await put(coach.id, { name: 'Leo 2', email: 'leo@correo.com', role: 'coach' }, signSessionToken(admin));
+    expect(res.status).toBe(200);
+    expect((await User.findById(client._id).lean())?.coachId?.toString()).toBe(coach.id);
+  });
+
   it('un usuario que no es admin no puede editar usuarios', async () => {
     const user = await createUser('leo');
     const target = await createUser('ana');
