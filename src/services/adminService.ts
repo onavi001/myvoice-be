@@ -2,7 +2,7 @@ import { z } from 'zod';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import CoachRequest from '../models/CoachRequest';
 import User from '../models/Users';
-import { ensureCoachCode } from './coachHelpers';
+import { ensureCoachCode, releaseAthleteLinks } from './coachHelpers';
 import { emailFilter } from '../utils/emailLookup';
 
 type ServiceError = { ok: false; status: number; message: string; details?: unknown };
@@ -96,6 +96,10 @@ export async function updateUserService(
     return { ok: false, status: 409, message: LAST_ADMIN_MESSAGE };
   }
 
+  if (targetUser.role === 'user' && role !== 'user') {
+    await releaseAthleteLinks(targetUserId);
+  }
+
   if (role === 'coach') {
     await ensureCoachCode(targetUserId);
   }
@@ -169,9 +173,11 @@ export async function approveCoachRequestService(adminId: string, requestId: str
   request.status = 'approved';
   await request.save();
   // Solo asciende a quien sigue siendo usuario: aprobar una solicitud antigua no debe degradar a un admin.
-  await User.updateOne({ _id: request.userId, role: 'user' }, { $set: { role: 'coach' } });
-  const requester = await User.findById(request.userId).select('role').lean();
-  if (requester?.role === 'coach') await ensureCoachCode(request.userId.toString());
+  const promoted = await User.updateOne({ _id: request.userId, role: 'user' }, { $set: { role: 'coach' } });
+  if (promoted.modifiedCount > 0) {
+    await ensureCoachCode(request.userId.toString());
+    await releaseAthleteLinks(request.userId.toString());
+  }
   const populated = await AdminCoachRequest.findById(request._id).populate('userId', '_id username email role');
   return { ok: true, data: populated };
 }

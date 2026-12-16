@@ -1,3 +1,5 @@
+import CoachRequest from '../models/CoachRequest';
+import Routine from '../models/Routine';
 import User from '../models/Users';
 import { COACH_FREE_CLIENT_LIMIT } from '../config/coach';
 
@@ -65,4 +67,17 @@ export async function assertCoachCanAcceptClient(
     };
   }
   return { ok: true };
+}
+
+/**
+ * Quien deja de ser atleta (pasa a coach o admin) ya no puede tener coach ni salir con "Dejar coach": se desvincula
+ * igual que al dejarlo (sin notas privadas ni rutinas asignadas) y se cancelan las solicitudes que envió.
+ */
+export async function releaseAthleteLinks(userId: string): Promise<void> {
+  await User.updateOne({ _id: userId }, { $unset: { coachId: 1, coachNotes: 1 } });
+  await Routine.updateMany(
+    { userId, couchId: { $exists: true } },
+    { $unset: { couchId: 1, coachMessage: 1, assignmentSeenAt: 1 } }
+  );
+  await CoachRequest.updateMany({ userId, status: 'pending' }, { $set: { status: 'rejected' } });
 }

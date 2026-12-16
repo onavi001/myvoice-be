@@ -111,12 +111,14 @@ export async function acceptCoachRequestService(coachId: string, clientId: strin
   const request = await CoachRequest.findOne({ userId: clientId, coachId: coach._id, status: 'pending' });
   if (!request) return { ok: false, status: 404, message: 'Solicitud no encontrada' };
 
-  request.status = 'accepted';
-  await request.save();
-
   // El cliente es quien envió la solicitud, nunca el valor recibido.
   const user = await User.findById(request.userId);
   if (!user) return { ok: false, status: 404, message: 'Usuario no encontrado' };
+  // Pudo pedir coach siendo atleta y después pasar a coach o admin.
+  if (user.role !== 'user') return { ok: false, status: 400, message: 'Ese usuario ya no es atleta' };
+
+  request.status = 'accepted';
+  await request.save();
   user.coachId = coach._id;
   await user.save();
 
