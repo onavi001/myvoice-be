@@ -10,6 +10,7 @@ export const chatBotRequestSchema = z.object({
   // Se validan con tolerancia en el service: valores inválidos se ignoran en lugar de rechazar.
   selectedRoutineId: z.unknown().optional(),
   chatHistory: z.unknown().optional(),
+  timezoneOffset: z.unknown().optional(),
 });
 
 export type ChatBotRequestInput = z.infer<typeof chatBotRequestSchema>;

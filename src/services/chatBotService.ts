@@ -38,16 +38,24 @@ const normalizeHistory = (history: unknown): ChatHistoryItem[] => {
     .slice(-MAX_HISTORY_ITEMS);
 };
 
-const getTodayBounds = () => {
-  const now = new Date();
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  return { start, end };
+const DAY_MS = 86_400_000;
+/** Desfases horarios reales: de UTC+14 (-840) a UTC-12 (720), en minutos como `Date.getTimezoneOffset()`. */
+const isTimezoneOffset = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= -840 && value <= 720;
+
+/**
+ * Inicio y fin del día del usuario, y su día de la semana (0 domingo). `timezoneOffset` es el
+ * `getTimezoneOffset()` de la app; sin uno válido se usa el del servidor (UTC en Vercel), como antes.
+ */
+export const userDayBounds = (timezoneOffset: unknown, now = new Date()) => {
+  const offsetMs = (isTimezoneOffset(timezoneOffset) ? timezoneOffset : now.getTimezoneOffset()) * 60_000;
+  // Sus campos UTC son la fecha y hora que ve el usuario.
+  const local = new Date(now.getTime() - offsetMs);
+  const startMs = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + offsetMs;
+  return { start: new Date(startMs), end: new Date(startMs + DAY_MS - 1), weekday: local.getUTCDay() };
 };
 
-const formatRoutineContext = async (routineId: string, userId: string): Promise<string> => {
+const formatRoutineContext = async (routineId: string, userId: string, timezoneOffset: unknown): Promise<string> => {
   const routine = await Routine.findOne({
     _id: routineId,
     $or: [{ userId }, { couchId: userId }],
@@ -102,7 +110,7 @@ const formatRoutineContext = async (routineId: string, userId: string): Promise<
     return `${dayName}: Musculos ${musclesWorked}. Ejercicios: ${exerciseSummary}.`;
   });
 
-  const { start, end } = getTodayBounds();
+  const { start, end, weekday } = userDayBounds(timezoneOffset);
   const todayProgress = await Progress.find({
     userId,
     routineId,
@@ -130,8 +138,7 @@ const formatRoutineContext = async (routineId: string, userId: string): Promise<
     currentDayName = mostActiveDay.dayName;
     currentDayContext = `Dia actual detectado por progreso de hoy: ${currentDayName}.`;
   } else if (days.length > 0) {
-    const weekdayIndex = new Date().getDay(); // 0 domingo ... 6 sabado
-    const mappedIndex = (weekdayIndex + 6) % 7; // lunes = 0
+    const mappedIndex = (weekday + 6) % 7; // lunes = 0
     const dayPosition = mappedIndex % days.length;
     const fallbackDay = days[dayPosition] as { dayName?: string };
     currentDayName = fallbackDay.dayName || `Dia ${dayPosition + 1}`;
@@ -169,6 +176,8 @@ type ChatBotReplyInput = {
   prompt: string;
   selectedRoutineId?: unknown;
   chatHistory?: unknown;
+  /** `getTimezoneOffset()` de la app; se ignora si no es válido. */
+  timezoneOffset?: unknown;
 };
 
 /** Genera la respuesta del coach IA usando la rutina activa y el historial reciente como contexto. */
@@ -177,12 +186,13 @@ export const generateChatBotReply = async ({
   prompt,
   selectedRoutineId,
   chatHistory,
+  timezoneOffset,
 }: ChatBotReplyInput): Promise<string> => {
   const historyContext = formatHistoryContext(normalizeHistory(chatHistory));
 
   const routineContext =
     typeof selectedRoutineId === 'string' && mongoose.Types.ObjectId.isValid(selectedRoutineId)
-      ? await formatRoutineContext(selectedRoutineId, userId)
+      ? await formatRoutineContext(selectedRoutineId, userId, timezoneOffset)
       : 'Sin rutina activa seleccionada.';
 
   const composedPrompt =
