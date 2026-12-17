@@ -17,6 +17,12 @@ import { requireAuth, requireRole } from '../middleware/auth';
  *     responses:
  *       200:
  *         description: Lista de videos
+ *       429:
+ *         description: La cuenta ya hizo hoy 25 búsquedas que no estaban en caché
+ *       502:
+ *         description: YouTube no respondió bien (el detalle solo queda en el log)
+ *       503:
+ *         description: Búsqueda de videos no configurada en el servidor
  *   post:
  *     tags: [Videos]
  *     summary: Crear video

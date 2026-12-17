@@ -1,7 +1,7 @@
 import Video from '../models/Video';
 import VideoSearchCache from '../models/VideoSearchCache';
 
-type ServiceError = { ok: false; status: number; message: string; details?: unknown };
+type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
 type ServiceResult<T> = ServiceOk<T> | ServiceError;
 
@@ -31,13 +31,33 @@ async function saveCachedSearch(query: string, urls: string[]): Promise<void> {
   }
 }
 
-export async function searchVideosService(exerciseName: string): Promise<ServiceResult<VideoResult[]>> {
+const VIDEOS_UNAVAILABLE = 'La búsqueda de videos no está disponible en este momento. Inténtalo más tarde.';
+
+/**
+ * Busca videos del ejercicio. `canQueryYoutube` se consulta solo cuando la búsqueda no está en caché, justo antes
+ * de gastar cuota de YouTube; si devuelve false, se responde 429 sin llamar a YouTube.
+ */
+export async function searchVideosService(
+  exerciseName: string,
+  canQueryYoutube: () => boolean = () => true
+): Promise<ServiceResult<VideoResult[]>> {
   const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY || '';
-  if (!YOUTUBE_API_KEY) return { ok: false, status: 500, message: 'Falta configurar YOUTUBE_API_KEY en el backend' };
+  if (!YOUTUBE_API_KEY) {
+    console.error('[videos] Falta YOUTUBE_API_KEY');
+    return { ok: false, status: 503, message: VIDEOS_UNAVAILABLE };
+  }
 
   const query = normalizeQuery(exerciseName);
   const cachedUrls = await readCachedSearch(query);
   if (cachedUrls) return { ok: true, data: toVideoResults(cachedUrls) };
+
+  if (!canQueryYoutube()) {
+    return {
+      ok: false,
+      status: 429,
+      message: 'Has hecho muchas búsquedas de videos hoy. Inténtalo de nuevo mañana.',
+    };
+  }
 
   const response = await fetch(
     `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(
@@ -46,8 +66,9 @@ export async function searchVideosService(exerciseName: string): Promise<Service
   );
 
   if (!response.ok) {
-    const upstreamError = await response.text();
-    return { ok: false, status: 502, message: 'Error al consultar YouTube', details: upstreamError };
+    // El detalle de YouTube (cuota, clave) queda en el log; la app recibe un mensaje neutro.
+    console.error('[videos] YouTube respondió', response.status, await response.text().catch(() => ''));
+    return { ok: false, status: 502, message: 'No se pudo consultar YouTube. Inténtalo más tarde.' };
   }
 
   const data = (await response.json()) as { items?: Array<{ id?: { videoId?: string } }> };
