@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
+import { chatBotLimiter } from '../middleware/chatBotLimiter';
 import { postChatBot } from '../controllers/chatBotController';
 
 const router = Router();
@@ -37,7 +38,9 @@ router.use(requireAuth);
  *         description: Prompt inválido o demasiado largo
  *       401:
  *         description: No autenticado
+ *       429:
+ *         description: Más de 40 mensajes en una hora (error = CHATBOT_RATE_LIMIT_EXCEEDED)
  */
-router.post('/', postChatBot);
+router.post('/', chatBotLimiter, postChatBot);
 
 export default router;
