@@ -8,6 +8,7 @@ import {
   resetDayProgressService,
   updateDayService,
 } from '../services/dayService';
+import { limitIssueMessage } from '../validators/limits';
 
 // PUT /api/days/:id - Actualizar día
 export const updateDay = async (req: Request, res: Response) => {
@@ -17,7 +18,13 @@ export const updateDay = async (req: Request, res: Response) => {
   if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const parsed = renameDaySchema.safeParse(req.body);
-    if (!parsed.success) return sendError(res, 400, 'Nombre de día inválido', parsed.error.issues);
+    if (!parsed.success)
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Nombre de día inválido',
+        parsed.error.issues
+      );
     const result = await updateDayService(userId, id, parsed.data.dayName);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Día actualizado correctamente', result.data);
@@ -64,7 +71,13 @@ export const addExerciseToDay = async (req: Request, res: Response) => {
   if (!isObjectIdString(id)) return sendError(res, 400, 'ID de día inválido');
   try {
     const parsed = addExerciseSchema.safeParse(req.body);
-    if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
+    if (!parsed.success)
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de ejercicio inválidos',
+        parsed.error.issues
+      );
     const result = await addExerciseToDayService(userId, id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Ejercicio creado correctamente', result.data);

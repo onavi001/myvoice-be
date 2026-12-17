@@ -4,6 +4,7 @@ import { isObjectIdString } from '../utils/objectId';
 import { updateExerciseSchema } from '../validators/routineValidators';
 import { deleteExerciseService, generateExercisesService, updateExerciseService } from '../services/exerciseService';
 import { generateExercisesSchema } from '../validators/exerciseValidators';
+import { limitIssueMessage } from '../validators/limits';
 
 // PUT /api/exercises/:id - Actualizar ejercicio
 export const updateExercise = async (req: Request, res: Response) => {
@@ -13,7 +14,13 @@ export const updateExercise = async (req: Request, res: Response) => {
   if (!isObjectIdString(id)) return sendError(res, 400, 'ID de ejercicio inválido');
   try {
     const parsed = updateExerciseSchema.safeParse(req.body);
-    if (!parsed.success) return sendError(res, 400, 'Datos de ejercicio inválidos', parsed.error.issues);
+    if (!parsed.success)
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de ejercicio inválidos',
+        parsed.error.issues
+      );
     const result = await updateExerciseService(userId, id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Ejercicio actualizado correctamente', result.data);

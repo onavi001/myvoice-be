@@ -1,5 +1,6 @@
 // Convierte la respuesta JSON de la IA en días y ejercicios válidos, con valores por defecto seguros.
 import mongoose from 'mongoose';
+import { LIMITS } from '../validators/limits';
 
 export type GeneratedExercise = {
   name: string;
@@ -82,8 +83,17 @@ function toText(value: unknown): string {
   return '';
 }
 
-function toTextList(value: unknown): string[] {
-  return Array.isArray(value) ? value.map(toText).filter(Boolean) : [];
+/** Texto recortado al máximo que aceptan los validadores: lo que genera la IA tiene que poder guardarse. */
+function toLimitedText(value: unknown, max: number): string {
+  return toText(value).slice(0, max);
+}
+
+function toTextList(value: unknown, itemMax: number = LIMITS.short): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => toLimitedText(item, itemMax))
+    .filter(Boolean)
+    .slice(0, LIMITS.listItems);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -95,17 +105,17 @@ export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
   const exercise = typeof raw === 'string' ? { name: raw } : asRecord(raw);
   const weight = toNumber(exercise.weight);
   return {
-    name: toText(exercise.name) || fallbackName,
+    name: toLimitedText(exercise.name, LIMITS.name) || fallbackName,
     muscleGroup: toTextList(exercise.muscleGroup),
     sets: toCount(exercise.sets, 3, MAX_SETS),
     reps: toCount(exercise.reps, 10, MAX_REPS),
     repsUnit: exercise.repsUnit === 'seconds' ? ('seconds' as const) : ('count' as const),
     weightUnit: exercise.weightUnit === 'lb' ? ('lb' as const) : ('kg' as const),
     weight: Number.isFinite(weight) && weight >= 0 ? weight : 0,
-    rest: toText(exercise.rest) || '60',
-    tips: toTextList(exercise.tips),
-    notes: toText(exercise.notes),
-    circuitId: toText(exercise.circuitId),
+    rest: toLimitedText(exercise.rest, LIMITS.short) || '60',
+    tips: toTextList(exercise.tips, LIMITS.tip),
+    notes: toLimitedText(exercise.notes, LIMITS.long),
+    circuitId: toLimitedText(exercise.circuitId, LIMITS.short),
   };
 }
 
@@ -114,8 +124,8 @@ export function normalizeGeneratedDay(rawDay: GeneratedDay, dayIndex: number) {
   const exercises = Array.isArray(day.exercises) ? day.exercises.filter((e) => e !== null && e !== undefined) : [];
   return {
     _id: new mongoose.Types.ObjectId().toString(),
-    dayName: toText(day.dayName) || `Dia ${dayIndex + 1}`,
-    explanation: toText(day.explanation),
+    dayName: toLimitedText(day.dayName, LIMITS.name) || `Dia ${dayIndex + 1}`,
+    explanation: toLimitedText(day.explanation, LIMITS.long),
     warmupOptions: toTextList(day.warmupOptions),
     musclesWorked: toTextList(day.musclesWorked),
     exercises: exercises.map((exercise, exerciseIndex) => ({
