@@ -102,10 +102,20 @@ describe('correos sin distinguir mayúsculas', () => {
     await legacyUser('Bea@Correo.com');
     const token = signSessionToken(ana);
 
-    const taken = await request('PUT', '/api/profile', { username: 'ana', email: 'bea@correo.com' }, token);
+    const taken = await request(
+      'PUT',
+      '/api/profile',
+      { username: 'ana', email: 'bea@correo.com', oldPassword: 'secreta-1' },
+      token
+    );
     expect(taken.status).toBe(400);
 
-    const ok = await request('PUT', '/api/profile', { username: 'ana', email: 'Ana.Nueva@Correo.com' }, token);
+    const ok = await request(
+      'PUT',
+      '/api/profile',
+      { username: 'ana', email: 'Ana.Nueva@Correo.com', oldPassword: 'secreta-1' },
+      token
+    );
     expect(ok.status).toBe(200);
     expect((await User.findById(ana.id).lean())?.email).toBe('ana.nueva@correo.com');
   });

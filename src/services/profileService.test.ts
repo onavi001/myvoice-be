@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -83,6 +84,41 @@ describe('nombre y correo del perfil', () => {
   it('un nombre o correo antiguos que no cumplen la regla no impiden guardar el resto si no cambian', async () => {
     const user = await createUser({ username: 'b'.repeat(90), email: 'legacy' });
     const result = await updateProfileService(user.id, { username: 'b'.repeat(90), email: 'LEGACY', bio: 'Hola' });
+    expect(result.ok).toBe(true);
+    expect((await User.findById(user.id).lean())?.bio).toBe('Hola');
+  });
+});
+
+describe('cambiar el correo pide la contraseña actual', () => {
+  const createWithPassword = async () =>
+    User.create({ username: 'ana', email: 'ana@x.y', password: await bcrypt.hash('secreta-1', 4), role: 'user' });
+  const savedEmail = async (id: string) => (await User.findById(id).lean())?.email;
+
+  it('sin contraseña o con una incorrecta no cambia el correo', async () => {
+    const user = await createWithPassword();
+    expect(await updateProfileService(user.id, { email: 'nuevo@x.y' })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'Escribe tu contraseña actual para cambiar el correo',
+    });
+    expect(await updateProfileService(user.id, { email: 'nuevo@x.y', oldPassword: 'otra' })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'La contraseña actual es incorrecta',
+    });
+    expect(await savedEmail(user.id)).toBe('ana@x.y');
+  });
+
+  it('con la contraseña correcta cambia el correo', async () => {
+    const user = await createWithPassword();
+    const result = await updateProfileService(user.id, { email: 'Nuevo@X.y', oldPassword: 'secreta-1' });
+    expect(result.ok).toBe(true);
+    expect(await savedEmail(user.id)).toBe('nuevo@x.y');
+  });
+
+  it('el mismo correo con otras mayúsculas no cuenta como cambio y no pide contraseña', async () => {
+    const user = await createWithPassword();
+    const result = await updateProfileService(user.id, { email: 'ANA@x.y', bio: 'Hola' });
     expect(result.ok).toBe(true);
     expect((await User.findById(user.id).lean())?.bio).toBe('Hola');
   });
