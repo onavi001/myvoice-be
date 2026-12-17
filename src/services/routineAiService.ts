@@ -131,6 +131,17 @@ export async function generateRoutineDraft(input: {
   };
 }
 
+/** Error de importación pensado para el usuario: el controlador responde con su status y su mensaje. */
+export class RoutineImportError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+    this.name = 'RoutineImportError';
+  }
+}
+
 export async function generateRoutineFromImport(input: {
   userId: string;
   name?: string;
@@ -149,11 +160,12 @@ export async function generateRoutineFromImport(input: {
     !extractedText.includes('sin texto extraido');
 
   if (images.length === 0 && !hasUsefulText) {
-    throw new Error('Se requiere al menos una imagen o texto legible del documento');
+    throw new RoutineImportError(400, 'Se requiere al menos una imagen o texto legible del documento');
   }
 
   if (!GROQ_API_KEY) {
-    throw new Error('El servidor no tiene configurada la clave de IA (GROQ_API_KEY)');
+    console.error('[import] Falta GROQ_API_KEY');
+    throw new RoutineImportError(503, 'La importación con IA no está disponible en este momento. Inténtalo más tarde.');
   }
 
   const prompt = buildRoutineImportPrompt({
@@ -219,7 +231,8 @@ Combina imagen y texto para maximizar precision.`;
   }
 
   if (generatedDays.length === 0) {
-    throw new Error(
+    throw new RoutineImportError(
+      422,
       images.length > 0 && !hasUsefulText
         ? 'No se pudo leer la rutina en las imagenes. Prueba capturas mas nitidas o un PDF con texto seleccionable.'
         : 'No se pudo interpretar la rutina del archivo. Prueba con fotos mas claras o otro documento.'

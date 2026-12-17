@@ -110,8 +110,14 @@ router.post('/generate', requireAiQuota('aiGenerate'), generateRoutine);
  *     responses:
  *       200:
  *         description: Generación exitosa
+ *       400:
+ *         description: Sin imágenes ni texto legible
+ *       422:
+ *         description: La IA no pudo leer una rutina en el material enviado
  *       429:
  *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
+ *       503:
+ *         description: La importación con IA no está configurada en el servidor
  */
 router.post('/generate-from-import', requireAiQuota('aiImport'), generateRoutineFromImportHandler);
 router.post('/session-plan', getSessionExercisePlan);
