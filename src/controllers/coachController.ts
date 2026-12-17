@@ -274,8 +274,11 @@ export const assignClientRoutine = async (req: Request, res: Response) => {
   if (!routineId) return sendError(res, 400, 'routineId es obligatorio');
   if (typeof routineId !== 'string' || !isObjectIdString(routineId)) return sendError(res, 400, INVALID_ROUTINE_ID);
   if (!trimmedName) return sendError(res, 400, 'El nombre de la rutina es obligatorio');
+  if (message !== undefined && message !== null && typeof message !== 'string') {
+    return sendError(res, 400, 'El mensaje debe ser texto');
+  }
   try {
-    const result = await assignClientRoutineService(userId, clientId, routineId, trimmedName, message);
+    const result = await assignClientRoutineService(userId, clientId, routineId, trimmedName, message ?? undefined);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 201, 'Rutina asignada correctamente', result.data);
   } catch (error) {
