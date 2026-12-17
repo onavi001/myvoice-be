@@ -40,6 +40,7 @@ router.use(requireAuth);
  *                 description: Contraseña nueva (mínimo 8 caracteres); vacía no la cambia
  *               oldPassword:
  *                 type: string
+ *                 description: Contraseña actual; obligatoria para cambiar la contraseña o el correo
  *               bio:
  *                 type: string
  *               goals:

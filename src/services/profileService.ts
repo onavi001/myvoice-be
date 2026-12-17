@@ -40,6 +40,14 @@ export async function updateProfileService(
     if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
       return { ok: false, status: 400, message: EMAIL_RULE_MESSAGE };
     }
+    // El correo sirve para restablecer la contraseña: con solo una sesión abierta (un móvil prestado o robado)
+    // se podría cambiar y quedarse con la cuenta. Por eso se pide la contraseña actual.
+    if (!oldPassword) {
+      return { ok: false, status: 400, message: 'Escribe tu contraseña actual para cambiar el correo' };
+    }
+    if (!(await bcrypt.compare(oldPassword, user.password))) {
+      return { ok: false, status: 400, message: 'La contraseña actual es incorrecta' };
+    }
     const existingUser = await User.findOne({ email: emailFilter(email), _id: { $ne: userId } });
     if (existingUser) return { ok: false, status: 400, message: 'El correo ya está en uso' };
   }
