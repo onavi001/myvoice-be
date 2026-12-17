@@ -23,6 +23,7 @@ import {
 } from '../services/routineAiService';
 import { upsertTrainingProfileService } from '../services/trainingProfileService';
 import { buildSessionExercisePlan } from '../services/routineExercisePlan';
+import { limitIssueMessage } from '../validators/limits';
 
 async function populateRoutineById(routineId: string) {
   return Routine.findById(routineId).populate({
@@ -72,7 +73,12 @@ export const updateRoutine = async (req: Request, res: Response) => {
   try {
     const parsed = updateRoutineSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendError(res, 400, 'Datos de rutina inválidos', parsed.error.issues);
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de rutina inválidos',
+        parsed.error.issues
+      );
     }
     const { routineData } = parsed.data;
     const routine = await Routine.findById(routineId).lean();
@@ -99,7 +105,12 @@ export const createRoutine = async (req: Request, res: Response) => {
   try {
     const parsed = createRoutineSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendError(res, 400, 'Datos de rutina inválidos', parsed.error.issues);
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de rutina inválidos',
+        parsed.error.issues
+      );
     }
     const { name, days } = parsed.data;
 
@@ -295,7 +306,13 @@ export const addDayToRoutine = async (req: Request, res: Response) => {
       return sendError(res, 403, 'No autorizado');
     }
     const parsed = dayInputSchema.safeParse(req.body);
-    if (!parsed.success) return sendError(res, 400, 'Datos de día inválidos', parsed.error.issues);
+    if (!parsed.success)
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de día inválidos',
+        parsed.error.issues
+      );
     const { dayName, musclesWorked, warmupOptions, explanation, exercises } = parsed.data;
     const day = await addDayWithExercises({
       routineId,

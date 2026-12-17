@@ -1,25 +1,28 @@
 import { z } from 'zod';
+import { LIMITS, limitedList, limitedText } from './limits';
 import { videoRefSchema } from './videoValidators';
 
 const exerciseInputSchema = z.object({
   _id: z.string().optional(),
-  name: z.string().min(1).optional(),
-  muscleGroup: z.array(z.string()).optional(),
+  name: limitedText('Nombre', LIMITS.name).min(1).optional(),
+  muscleGroup: limitedList('Músculos').optional(),
   sets: z.number().int().nonnegative().optional(),
   reps: z.number().int().nonnegative().optional(),
   repsUnit: z.enum(['count', 'seconds']).optional(),
   weightUnit: z.enum(['kg', 'lb']).optional(),
   weight: z.number().nonnegative().optional(),
-  rest: z.string().optional(),
-  tips: z.array(z.string()).optional(),
-  notes: z.string().optional(),
-  circuitId: z.string().optional(),
+  rest: limitedText('Descanso', LIMITS.short).optional(),
+  tips: limitedList('Consejos', LIMITS.tip).optional(),
+  notes: limitedText('Notas', LIMITS.long).optional(),
+  circuitId: limitedText('Circuito', LIMITS.short).optional(),
   completed: z.boolean().optional(),
   videos: z.array(videoRefSchema).max(50).optional(),
 });
 
 /** POST /api/days/:id/exercises: el servidor asigna el _id y el nombre es obligatorio. */
-export const addExerciseSchema = exerciseInputSchema.omit({ _id: true }).extend({ name: z.string().min(1) });
+export const addExerciseSchema = exerciseInputSchema
+  .omit({ _id: true })
+  .extend({ name: limitedText('Nombre', LIMITS.name).min(1) });
 export type AddExerciseInput = z.infer<typeof addExerciseSchema>;
 
 /**
@@ -30,15 +33,15 @@ export const updateExerciseSchema = exerciseInputSchema.omit({ _id: true }).part
 
 export const dayInputSchema = z.object({
   _id: z.string().optional(),
-  dayName: z.string().min(1),
-  musclesWorked: z.array(z.string()).default([]),
-  warmupOptions: z.array(z.string()).default([]),
-  explanation: z.string().default(''),
+  dayName: limitedText('Nombre del día', LIMITS.name).min(1),
+  musclesWorked: limitedList('Músculos').default([]),
+  warmupOptions: limitedList('Calentamiento').default([]),
+  explanation: limitedText('Explicación', LIMITS.long).default(''),
   exercises: z.array(exerciseInputSchema).default([]),
 });
 
 export const createRoutineSchema = z.object({
-  name: z.string().min(1),
+  name: limitedText('Nombre', LIMITS.name).min(1),
   // couchId no se acepta aquí: las rutinas de coach se asignan solo vía /api/coaches.
   // Zod descarta el campo si un cliente viejo lo envía.
   days: z.array(dayInputSchema).default([]),
@@ -46,10 +49,12 @@ export const createRoutineSchema = z.object({
 
 export const updateRoutineSchema = z.object({
   routineData: z.object({
-    name: z.string().min(1).optional(),
+    name: limitedText('Nombre', LIMITS.name).min(1).optional(),
     days: z.array(dayInputSchema),
   }),
 });
 
 /** PUT /api/days/:id */
-export const renameDaySchema = z.object({ dayName: z.string().trim().min(1) });
+export const renameDaySchema = z.object({
+  dayName: z.string().trim().min(1).max(LIMITS.name, `Nombre del día: máximo ${LIMITS.name} caracteres`),
+});

@@ -9,6 +9,7 @@ import {
   listProgressService,
   updateProgressService,
 } from '../services/progressService';
+import { limitIssueMessage } from '../validators/limits';
 
 // GET /api/progress - Listar progreso del usuario
 export const listProgress = async (req: Request, res: Response) => {
@@ -39,7 +40,12 @@ export const createProgress = async (req: Request, res: Response) => {
   try {
     const parsed = progressSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendError(res, 400, 'Datos de progreso inválidos', parsed.error.issues);
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de progreso inválidos',
+        parsed.error.issues
+      );
     }
     const result = await createProgressService(userId, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
@@ -58,7 +64,12 @@ export const updateProgress = async (req: Request, res: Response) => {
   try {
     const parsed = progressUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
-      return sendError(res, 400, 'Datos de progreso inválidos', parsed.error.issues);
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de progreso inválidos',
+        parsed.error.issues
+      );
     }
     const result = await updateProgressService(userId, id, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);

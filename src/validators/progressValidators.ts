@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isObjectIdString } from '../utils/objectId';
+import { LIMITS, limitedText } from './limits';
 
 export const isDateString = (value: string) => !Number.isNaN(Date.parse(value));
 
@@ -14,17 +15,17 @@ const objectId = z.string().refine(isObjectIdString, 'ID inválido');
 
 const progressFields = {
   routineId: objectId,
-  routineName: z.string().min(1),
+  routineName: limitedText('Rutina', LIMITS.name).min(1),
   dayId: objectId,
-  dayName: z.string().min(1),
+  dayName: limitedText('Día', LIMITS.name).min(1),
   exerciseId: objectId,
-  exerciseName: z.string().min(1),
+  exerciseName: limitedText('Ejercicio', LIMITS.name).min(1),
   sets: z.number().int().nonnegative(),
   reps: z.number().int().nonnegative(),
   repsUnit: z.enum(['count', 'seconds']),
   weightUnit: z.enum(['kg', 'lb']),
   weight: z.number().nonnegative(),
-  notes: z.string(),
+  notes: limitedText('Notas', LIMITS.long),
   date: z
     .string()
     .refine(isDateString, 'Fecha inválida')

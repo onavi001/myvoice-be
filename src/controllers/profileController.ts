@@ -6,6 +6,7 @@ import { getAiUsageSummary } from '../services/aiQuotaService';
 import { passwordIssueMessage } from '../validators/authValidators';
 import { deleteAccountSchema, updateProfileSchema } from '../validators/profileValidators';
 import { deleteAccountService } from '../services/accountService';
+import { limitIssueMessage } from '../validators/limits';
 
 // Obtener perfil de usuario autenticado
 export const getProfile = async (req: Request, res: Response) => {
@@ -27,7 +28,10 @@ export const updateProfile = async (req: Request, res: Response) => {
   try {
     const parsed = updateProfileSchema.safeParse(req.body);
     if (!parsed.success) {
-      const message = passwordIssueMessage(parsed.error.issues) ?? 'Datos de perfil inválidos';
+      const message =
+        passwordIssueMessage(parsed.error.issues) ??
+        limitIssueMessage(parsed.error.issues) ??
+        'Datos de perfil inválidos';
       return sendError(res, 400, message, parsed.error.issues);
     }
     const result = await updateProfileService(userId, parsed.data);
