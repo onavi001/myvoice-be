@@ -58,3 +58,34 @@ export const updateRoutineSchema = z.object({
 export const renameDaySchema = z.object({
   dayName: z.string().trim().min(1).max(LIMITS.name, `Nombre del día: máximo ${LIMITS.name} caracteres`),
 });
+
+/** Nombre y notas que se mandan a la IA: el nombre lleva luego " (objetivo)" y debe seguir cabiendo en una rutina. */
+const AI_NAME_MAX = 120;
+const AI_NOTES_MAX = 1000;
+const aiName = limitedText('Nombre', AI_NAME_MAX).optional();
+const aiNotes = limitedText('Notas', AI_NOTES_MAX).optional();
+
+/**
+ * POST /api/routines/generate. Los números se aceptan tal cual (el servicio los acota y usa valores por defecto);
+ * los textos y opciones se validan porque van al prompt de la IA.
+ */
+export const generateRoutineSchema = z.object({
+  name: aiName,
+  notes: aiNotes,
+  goal: z.enum(['fuerza', 'hipertrofia', 'resistencia']).optional(),
+  level: z.enum(['principiante', 'intermedio', 'avanzado']).optional(),
+  equipment: z.enum(['gym', 'casa', 'pesas']).optional(),
+  biologicalSex: z.enum(['masculino', 'femenino']).optional(),
+  days: z.unknown().optional(),
+  heightCm: z.unknown().optional(),
+  weightKg: z.unknown().optional(),
+  sessionDurationMin: z.unknown().optional(),
+});
+
+/** POST /api/routines/generate-from-import. El texto del documento se recorta en el servicio. */
+export const importRoutineSchema = z.object({
+  name: aiName,
+  notes: aiNotes,
+  extractedText: z.string().optional(),
+  images: z.array(z.string()).optional(),
+});
