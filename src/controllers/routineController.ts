@@ -2,7 +2,13 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Routine from '../models/Routine';
 import { sendError, sendSuccess } from '../utils/apiResponse';
-import { createRoutineSchema, dayInputSchema, updateRoutineSchema } from '../validators/routineValidators';
+import {
+  createRoutineSchema,
+  dayInputSchema,
+  generateRoutineSchema,
+  importRoutineSchema,
+  updateRoutineSchema,
+} from '../validators/routineValidators';
 import {
   addDayWithExercises,
   canUserAccessRoutine,
@@ -209,6 +215,15 @@ export const generateRoutine = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
+    const parsed = generateRoutineSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de rutina inválidos',
+        parsed.error.issues
+      );
+    }
     const {
       name = 'Rutina IA',
       goal = 'hipertrofia',
@@ -220,18 +235,7 @@ export const generateRoutine = async (req: Request, res: Response) => {
       heightCm = 170,
       weightKg = 70,
       sessionDurationMin = 60,
-    } = req.body as {
-      name?: string;
-      goal?: RoutineGoal;
-      level?: RoutineLevel;
-      days?: number;
-      equipment?: RoutineEquipment;
-      notes?: string;
-      biologicalSex?: 'masculino' | 'femenino';
-      heightCm?: number;
-      weightKg?: number;
-      sessionDurationMin?: number;
-    };
+    } = parsed.data;
     const profilePayload = {
       biologicalSex: biologicalSex === 'femenino' ? 'femenino' : 'masculino',
       heightCm: Number(heightCm) || 170,
@@ -263,12 +267,16 @@ export const generateRoutineFromImportHandler = async (req: Request, res: Respon
   if (!userId) return sendError(res, 401, 'No autenticado');
 
   try {
-    const { name, notes, extractedText, images } = req.body as {
-      name?: string;
-      notes?: string;
-      extractedText?: string;
-      images?: string[];
-    };
+    const parsed = importRoutineSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return sendError(
+        res,
+        400,
+        limitIssueMessage(parsed.error.issues) ?? 'Datos de importación inválidos',
+        parsed.error.issues
+      );
+    }
+    const { name, notes, extractedText, images } = parsed.data;
 
     const imageList = Array.isArray(images) ? images : [];
     if (imageList.length > 5) {
