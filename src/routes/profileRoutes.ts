@@ -8,9 +8,11 @@ import {
   getAiUsage,
 } from '../controllers/profileController';
 import { requireAuth } from '../middleware/auth';
+import { passwordAttemptLimiter } from '../middleware/passwordAttemptLimiter';
 
 const router = Router();
 router.use(requireAuth);
+router.use(passwordAttemptLimiter);
 
 /**
  * @openapi
@@ -61,6 +63,8 @@ router.use(requireAuth);
  *         description: Datos inválidos o contraseña anterior incorrecta
  *       401:
  *         description: Token inválido, expirado o sesión cerrada por un cambio de contraseña
+ *       429:
+ *         description: Demasiadas contraseñas fallidas en 15 minutos (error = PASSWORD_ATTEMPTS_EXCEEDED)
  */
 
 /**
@@ -136,6 +140,7 @@ router.put('/', updateProfile);
  *       200: { description: Cuenta borrada }
  *       400: { description: Falta la contraseña o es incorrecta }
  *       409: { description: Es el único administrador }
+ *       429: { description: Demasiadas contraseñas fallidas en 15 minutos (error = PASSWORD_ATTEMPTS_EXCEEDED) }
  */
 router.delete('/', deleteAccount);
 
