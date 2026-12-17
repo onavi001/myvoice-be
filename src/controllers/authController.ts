@@ -41,7 +41,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
     await issueResetPassword(email);
     return sendSuccess(res, 200, 'Si el correo existe, recibirás un enlace para restablecer tu contraseña');
   } catch (error) {
-    return sendError(res, 500, 'Error en forgot-password');
+    console.error('[forgot-password] No se pudo enviar el correo:', error);
+    return sendError(res, 500, 'No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.');
   }
 };
 

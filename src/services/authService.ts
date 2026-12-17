@@ -54,14 +54,22 @@ export async function verifyAuthToken(token: string): Promise<ServiceResult<{ us
   return { ok: true, data: { user } };
 }
 
+const RESET_TOKEN_TTL_MS = 3_600_000;
+/** Pedirlo varias veces seguidas no manda más correos: así nadie llena el buzón de otro ni agota el envío de la app. */
+const RESET_EMAIL_COOLDOWN_MS = 60_000;
+
 export async function issueResetPassword(email: string): Promise<ServiceResult<null>> {
   const user = await User.findOne({ email: emailFilter(email) });
   if (!user) return { ok: true, data: null };
 
+  // La misma respuesta que si se enviara: el enlace anterior sigue valiendo.
+  const issuedAt = user.resetPasswordExpires ? user.resetPasswordExpires.getTime() - RESET_TOKEN_TTL_MS : 0;
+  if (Date.now() - issuedAt < RESET_EMAIL_COOLDOWN_MS) return { ok: true, data: null };
+
   const resetToken = crypto.randomBytes(32).toString('hex');
   const resetPasswordToken = jwt.sign({ userId: user._id, resetToken }, JWT_SECRET, { expiresIn: '1h' });
   user.resetPasswordToken = resetPasswordToken;
-  user.resetPasswordExpires = new Date(Date.now() + 3600000);
+  user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
   await user.save();
 
   const resetUrl = `${APP_URL}/auth/reset-password?token=${resetPasswordToken}`;
@@ -71,11 +79,17 @@ export async function issueResetPassword(email: string): Promise<ServiceResult<n
       <a href="${resetUrl}">${resetUrl}</a>
       <p>Este enlace expira en 1 hora.</p>
     `;
-  await sendEmail({
-    to: user.email,
-    subject: 'Restablecimiento de contraseña',
-    html: emailContent,
-  });
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Restablecimiento de contraseña',
+      html: emailContent,
+    });
+  } catch (error) {
+    // Sin correo enviado no hay espera: quien lo reintente debe poder recibirlo.
+    await User.updateOne({ _id: user._id }, { $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } });
+    throw error;
+  }
   return { ok: true, data: null };
 }
 
