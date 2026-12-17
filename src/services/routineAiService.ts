@@ -18,6 +18,7 @@ import {
 } from './routineAiParsing';
 import { getGoalScheme, pickExercisesForDay, completeGeneratedDays } from './routineAiFallback';
 import { buildRoutineGenerationPrompt, buildRoutineImportPrompt } from './routineAiPrompts';
+import { LIMITS } from '../validators/limits';
 
 export type { BiologicalSex, RoutineEquipment, RoutineGoal, RoutineLevel } from './routineExercisePlan';
 
@@ -242,7 +243,7 @@ Combina imagen y texto para maximizar precision.`;
   return {
     _id: new mongoose.Types.ObjectId().toString(),
     userId: input.userId,
-    name: detectedName || 'Rutina importada',
+    name: detectedName.slice(0, LIMITS.name) || 'Rutina importada',
     days: generatedDays,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

@@ -73,6 +73,31 @@ describe('valores raros de la IA', () => {
     ],
   } as unknown as GeneratedDay;
 
+  it('recorta lo que la IA genera de más para que el día se pueda guardar', () => {
+    const long = (length: number) => 'a'.repeat(length);
+    const hugeDay = {
+      dayName: long(500),
+      explanation: long(9000),
+      warmupOptions: Array(40).fill(long(300)),
+      musclesWorked: Array(40).fill('Piernas'),
+      exercises: [
+        {
+          name: long(500),
+          notes: long(9000),
+          rest: long(300),
+          tips: Array(40).fill(long(900)),
+          muscleGroup: [long(300)],
+        },
+      ],
+    } as unknown as GeneratedDay;
+
+    const normalized = normalizeGeneratedDay(hugeDay, 0);
+
+    const parsed = dayInputSchema.safeParse(normalized);
+    expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
+    expect(normalized.exercises[0].tips).toHaveLength(30);
+  });
+
   it('normalizeGeneratedDay produce un día que el validador de rutinas acepta', () => {
     const normalized = normalizeGeneratedDay(messyDay, 0);
     const parsed = dayInputSchema.safeParse(normalized);
