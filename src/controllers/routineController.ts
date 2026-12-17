@@ -16,6 +16,7 @@ import {
 import {
   generateRoutineDraft,
   generateRoutineFromImport,
+  RoutineImportError,
   type RoutineEquipment,
   type RoutineGoal,
   type RoutineLevel,
@@ -272,9 +273,10 @@ export const generateRoutineFromImportHandler = async (req: Request, res: Respon
     });
     return sendSuccess(res, 200, 'Rutina importada correctamente', draft);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error al importar rutina';
-    const status = message.includes('requiere') || message.includes('interpretar') ? 400 : 500;
-    return sendError(res, status, message);
+    if (error instanceof RoutineImportError) return sendError(res, error.status, error.message);
+    // Un fallo inesperado (base de datos, código) no debe llegar con su detalle interno a la app.
+    console.error('[import] Error inesperado:', error);
+    return sendError(res, 500, 'Error al importar rutina');
   }
 };
 
