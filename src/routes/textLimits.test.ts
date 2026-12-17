@@ -190,4 +190,51 @@ describe('límites de texto', () => {
     expect(res.status).toBe(400);
     expect((await res.json()).message).toBe('Biografía: máximo 2000 caracteres');
   });
+
+  it.each([
+    ['series', { sets: 101 }, 'Series: máximo 100'],
+    ['repeticiones', { reps: 1001 }, 'Repeticiones: máximo 1000'],
+    ['peso', { weight: 2001 }, 'Peso: máximo 2000'],
+  ])('PUT /api/exercises/:id rechaza un número de %s mal escrito', async (_label, body, message) => {
+    const user = await createUser();
+    const { ex } = await seedRoutine(user._id);
+
+    const res = await request('PUT', `/api/exercises/${ex.id}`, signSessionToken(user), body);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe(message);
+  });
+
+  it('POST /api/progress rechaza un peso mal escrito', async () => {
+    const user = await createUser();
+    const id = () => new mongoose.Types.ObjectId().toString();
+
+    const res = await request('POST', '/api/progress', signSessionToken(user), {
+      routineId: id(),
+      routineName: 'Fuerza',
+      dayId: id(),
+      dayName: 'Lunes',
+      exerciseId: id(),
+      exerciseName: 'Sentadilla',
+      sets: 3,
+      reps: 10,
+      weight: 60000,
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Peso: máximo 2000');
+  });
+
+  it('acepta números en el límite', async () => {
+    const user = await createUser();
+    const { ex } = await seedRoutine(user._id);
+
+    const res = await request('PUT', `/api/exercises/${ex.id}`, signSessionToken(user), {
+      sets: 100,
+      reps: 1000,
+      weight: 2000,
+    });
+
+    expect(res.status).toBe(200);
+  });
 });

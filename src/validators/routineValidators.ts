@@ -1,16 +1,16 @@
 import { z } from 'zod';
-import { LIMITS, limitedList, limitedText } from './limits';
+import { LIMITS, limitedList, limitedNumber, limitedText } from './limits';
 import { videoRefSchema } from './videoValidators';
 
 const exerciseInputSchema = z.object({
   _id: z.string().optional(),
   name: limitedText('Nombre', LIMITS.name).min(1).optional(),
   muscleGroup: limitedList('Músculos').optional(),
-  sets: z.number().int().nonnegative().optional(),
-  reps: z.number().int().nonnegative().optional(),
+  sets: limitedNumber('Series', LIMITS.sets).int().nonnegative().optional(),
+  reps: limitedNumber('Repeticiones', LIMITS.reps).int().nonnegative().optional(),
   repsUnit: z.enum(['count', 'seconds']).optional(),
   weightUnit: z.enum(['kg', 'lb']).optional(),
-  weight: z.number().nonnegative().optional(),
+  weight: limitedNumber('Peso', LIMITS.weight).nonnegative().optional(),
   rest: limitedText('Descanso', LIMITS.short).optional(),
   tips: limitedList('Consejos', LIMITS.tip).optional(),
   notes: limitedText('Notas', LIMITS.long).optional(),
