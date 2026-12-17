@@ -5,7 +5,13 @@ import swaggerUi from 'swagger-ui-express';
 // @ts-ignore
 import swaggerJSDoc from 'swagger-jsdoc';
 import { connectDB } from './utils/mongodb';
-import { AUTH_RATE_LIMIT_MAX, API_RATE_LIMIT_MAX, API_RATE_LIMIT_WINDOW_MS, PORT } from './config';
+import {
+  AUTH_RATE_LIMIT_MAX,
+  API_RATE_LIMIT_MAX,
+  API_RATE_LIMIT_WINDOW_MS,
+  PORT,
+  SIGNUP_RATE_LIMIT_MAX,
+} from './config';
 import userRoutes from './routes/userRoutes';
 import authRoutes from './routes/authRoutes';
 import profileRoutes from './routes/profileRoutes';
@@ -53,6 +59,19 @@ const authLimiter = rateLimit({
     error: 'AUTH_RATE_LIMIT_EXCEEDED',
   },
   skip: (req) => req.method === 'GET' && req.path === '/verify',
+});
+
+// Crear cuentas sin freno permitiría saltarse las cuotas gratis, que son por cuenta (IA, chatbot, videos).
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: SIGNUP_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Se han creado demasiadas cuentas desde esta conexión. Inténtalo más tarde.',
+    data: null,
+    error: 'SIGNUP_RATE_LIMIT_EXCEEDED',
+  },
 });
 
 // Configuración de swagger-jsdoc
@@ -185,6 +204,7 @@ app.use(cors(createCorsOptions()));
 app.use(express.json({ limit: '10mb' }));
 app.use('/api', apiLimiter);
 
+app.post('/api/users', signupLimiter);
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/profile', profileRoutes);

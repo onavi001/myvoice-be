@@ -43,6 +43,8 @@ const router = Router();
  *     responses:
  *       400:
  *         description: Faltan nombre, correo o contraseña, no son texto, o la contraseña tiene menos de 8 caracteres
+ *       429:
+ *         description: Más de 20 registros por hora desde la misma IP (error = SIGNUP_RATE_LIMIT_EXCEEDED)
  *       201:
  *         description: Usuario creado
  *         content:

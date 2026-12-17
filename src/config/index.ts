@@ -26,6 +26,8 @@ export const SESSION_RENEW_THRESHOLD_SECONDS = process.env.SESSION_RENEW_THRESHO
   ? Number(process.env.SESSION_RENEW_THRESHOLD_SECONDS)
   : 7 * 24 * 60 * 60;
 export const AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX ? Number(process.env.AUTH_RATE_LIMIT_MAX) : 40;
+/** Registros por IP y hora (cuentas nuevas, válidas o no). */
+export const SIGNUP_RATE_LIMIT_MAX = process.env.SIGNUP_RATE_LIMIT_MAX ? Number(process.env.SIGNUP_RATE_LIMIT_MAX) : 20;
 
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is required');
