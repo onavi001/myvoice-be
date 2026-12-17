@@ -10,6 +10,8 @@ import { CLIENT_PROFILE_SELECT, coachNotesFor, serializeClientForCoach } from '.
 import { parseGoals } from '../utils/goals';
 import type { ServiceResult } from './serviceResult';
 import { localDateKey, localDaysBetween, startOfLocalWeek } from '../utils/userDay';
+import { limitIssueMessage } from '../validators/limits';
+import { updateProfileSchema } from '../validators/profileValidators';
 
 async function buildClientActivitySummaries(
   clientIds: mongoose.Types.ObjectId[],
@@ -119,6 +121,19 @@ export async function updateClientProfileService(
     if (updates.coachNotes.length > COACH_NOTES_MAX) {
       return { ok: false, status: 400, message: `Las notas privadas no pueden superar ${COACH_NOTES_MAX} caracteres` };
     }
+  }
+  // Los mismos límites que cuando el cliente edita su perfil.
+  const limits = updateProfileSchema.pick({ notes: true, goals: true }).safeParse({
+    notes: typeof updates.notes === 'string' ? updates.notes : undefined,
+    goals:
+      typeof updates.goals === 'string'
+        ? updates.goals
+        : Array.isArray(updates.goals)
+          ? updates.goals.map(String)
+          : undefined,
+  });
+  if (!limits.success) {
+    return { ok: false, status: 400, message: limitIssueMessage(limits.error.issues) ?? 'Datos del cliente inválidos' };
   }
   const client = await User.findOne({ _id: clientId, coachId });
   if (!client) return { ok: false, status: 404, message: 'Cliente no encontrado' };

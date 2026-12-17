@@ -182,6 +182,15 @@ describe('límites de texto', () => {
     expect(await Progress.countDocuments()).toBe(0);
   });
 
+  it('PUT /api/profile dice qué pasa con una lista de objetivos demasiado larga', async () => {
+    const user = await createUser();
+
+    const res = await request('PUT', '/api/profile', signSessionToken(user), { goals: Array(31).fill('fuerza') });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Objetivos: máximo 30 elementos');
+  });
+
   it('PUT /api/profile rechaza una biografía demasiado larga', async () => {
     const user = await createUser();
 

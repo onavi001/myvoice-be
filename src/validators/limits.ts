@@ -32,8 +32,17 @@ export const limitedList = (label: string, itemMax: number = LIMITS.short) =>
   z.array(limitedText(label, itemMax)).max(LIMITS.listItems, `${label}: máximo ${LIMITS.listItems} elementos`);
 
 /** El mensaje del primer límite superado, para mostrarlo en lugar del genérico "datos inválidos". */
-export const limitIssueMessage = (issues: z.core.$ZodIssue[]): string | undefined =>
-  issues.find((issue) => issue.code === 'too_big')?.message;
+export const limitIssueMessage = (issues: z.core.$ZodIssue[]): string | undefined => {
+  for (const issue of issues) {
+    if (issue.code === 'too_big') return issue.message;
+    // En un campo que admite texto o lista, el límite superado queda dentro de la opción que encajaba.
+    if (issue.code === 'invalid_union') {
+      const nested = limitIssueMessage(issue.errors.flat());
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+};
 
 /** Número con un máximo y un mensaje que dice qué campo se pasó. */
 export const limitedNumber = (label: string, max: number) => z.number().max(max, `${label}: máximo ${max}`);

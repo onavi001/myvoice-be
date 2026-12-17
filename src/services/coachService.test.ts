@@ -234,6 +234,27 @@ describe('vista del coach', () => {
     expect((await updateClientProfileService(coach.id, client.id, { coachNotes: 'x'.repeat(2000) })).ok).toBe(true);
   });
 
+  it('aplica los mismos límites que el perfil a las notas y objetivos del cliente', async () => {
+    const { coach, client } = await linkedPair();
+    expect(await updateClientProfileService(coach.id, client.id, { notes: 'x'.repeat(4001) })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'Notas: máximo 4000 caracteres',
+    });
+    expect(await updateClientProfileService(coach.id, client.id, { goals: 'x'.repeat(2001) })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'Objetivos: máximo 2000 caracteres',
+    });
+    expect(await updateClientProfileService(coach.id, client.id, { goals: Array(31).fill('fuerza') })).toEqual({
+      ok: false,
+      status: 400,
+      message: 'Objetivos: máximo 30 elementos',
+    });
+    expect((await User.findById(client.id).lean())?.notes ?? '').toBe('');
+    expect((await updateClientProfileService(coach.id, client.id, { notes: 'x'.repeat(4000) })).ok).toBe(true);
+  });
+
   it('al desvincular se borran las notas privadas', async () => {
     const { coach, client } = await linkedPair();
     await updateClientProfileService(coach.id, client.id, { coachNotes: 'Privado' });
