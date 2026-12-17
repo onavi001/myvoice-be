@@ -57,7 +57,7 @@ export function daysFromGroqContent(content: string | null): Array<ReturnType<ty
   if (!groqResult?.days || !Array.isArray(groqResult.days) || groqResult.days.length === 0) {
     return [];
   }
-  return groqResult.days.map((day, index) => normalizeGeneratedDay(day, index));
+  return groqResult.days.slice(0, LIMITS.days).map((day, index) => normalizeGeneratedDay(day, index));
 }
 
 // La IA no siempre respeta el formato: puede mandar números con decimales o negativos, números como texto,
@@ -121,7 +121,9 @@ export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
 
 export function normalizeGeneratedDay(rawDay: GeneratedDay, dayIndex: number) {
   const day = asRecord(rawDay);
-  const exercises = Array.isArray(day.exercises) ? day.exercises.filter((e) => e !== null && e !== undefined) : [];
+  const exercises = Array.isArray(day.exercises)
+    ? day.exercises.filter((e) => e !== null && e !== undefined).slice(0, LIMITS.exercisesPerDay)
+    : [];
   return {
     _id: new mongoose.Types.ObjectId().toString(),
     dayName: toLimitedText(day.dayName, LIMITS.name) || `Dia ${dayIndex + 1}`,

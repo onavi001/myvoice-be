@@ -247,3 +247,69 @@ describe('límites de texto', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('tamaño de las rutinas', () => {
+  const day = (name: string, exercises = 1) => ({
+    dayName: name,
+    exercises: Array.from({ length: exercises }, () => exercise()),
+  });
+
+  it('acepta 60 días y 50 ejercicios por día', async () => {
+    const user = await createUser();
+    const days = [day('D1', 50), ...Array.from({ length: 59 }, (_, i) => day(`D${i + 2}`))];
+
+    const res = await request('POST', '/api/routines', signSessionToken(user), { name: 'Plan', days });
+
+    expect(res.status).toBe(201);
+  });
+
+  it.each([
+    ['más de 60 días', { days: Array.from({ length: 61 }, (_, i) => day(`D${i}`)) }, 'Días: máximo 60'],
+    ['más de 50 ejercicios en un día', { days: [day('Lunes', 51)] }, 'Ejercicios por día: máximo 50'],
+  ])('POST /api/routines rechaza %s y no guarda nada', async (_label, body, message) => {
+    const user = await createUser();
+
+    const res = await request('POST', '/api/routines', signSessionToken(user), { name: 'Plan', ...body });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe(message);
+    expect(await Exercise.countDocuments()).toBe(0);
+  });
+
+  it('PUT /api/routines/:id rechaza más de 60 días', async () => {
+    const user = await createUser();
+    const routine = await Routine.create({ userId: user._id, name: 'Plan', days: [] });
+
+    const res = await request('PUT', `/api/routines/${routine.id}`, signSessionToken(user), {
+      routineData: { days: Array.from({ length: 61 }, (_, i) => day(`D${i}`)) },
+    });
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Días: máximo 60');
+  });
+
+  it('POST /api/routines/:id/days no agrega un día 61', async () => {
+    const user = await createUser();
+    const days = await Day.insertMany(Array.from({ length: 60 }, (_, i) => ({ dayName: `D${i}`, exercises: [] })));
+    const routine = await Routine.create({ userId: user._id, name: 'Plan', days: days.map((d) => d._id) });
+
+    const res = await request('POST', `/api/routines/${routine.id}/days`, signSessionToken(user), day('Extra'));
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Días: máximo 60');
+    expect(await Day.countDocuments()).toBe(60);
+  });
+
+  it('POST /api/days/:id/exercises no agrega un ejercicio 51', async () => {
+    const user = await createUser();
+    const exercises = await Exercise.insertMany(Array.from({ length: 50 }, () => exercise()));
+    const lunes = await Day.create({ dayName: 'Lunes', exercises: exercises.map((e) => e._id) });
+    await Routine.create({ userId: user._id, name: 'Plan', days: [lunes._id] });
+
+    const res = await request('POST', `/api/days/${lunes.id}/exercises`, signSessionToken(user), exercise());
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Ejercicios por día: máximo 50');
+    expect(await Exercise.countDocuments()).toBe(50);
+  });
+});
