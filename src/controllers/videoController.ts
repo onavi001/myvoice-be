@@ -8,15 +8,20 @@ import {
   updateVideoService,
 } from '../services/videoService';
 import { takeYoutubeSearch } from '../services/videoSearchQuota';
+import { LIMITS } from '../validators/limits';
 
 // GET /api/videos?exerciseName=... - Buscar videos de YouTube
 export const searchVideos = async (req: Request, res: Response) => {
   const userId = req.userId;
   if (!userId) return sendError(res, 401, 'No autenticado');
   try {
-    const { exerciseName } = req.query;
+    const exerciseName = typeof req.query.exerciseName === 'string' ? req.query.exerciseName.trim() : '';
     if (!exerciseName) return sendError(res, 400, 'Faltan parámetros requeridos');
-    const result = await searchVideosService(String(exerciseName), () => takeYoutubeSearch(userId));
+    // Igual que el nombre de un ejercicio guardado; así no se gasta cuota de YouTube ni caché en textos enormes.
+    if (exerciseName.length > LIMITS.name) {
+      return sendError(res, 400, `Nombre del ejercicio: máximo ${LIMITS.name} caracteres`);
+    }
+    const result = await searchVideosService(exerciseName, () => takeYoutubeSearch(userId));
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Videos obtenidos correctamente', result.data);
   } catch (error) {
