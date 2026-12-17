@@ -7,6 +7,7 @@ import {
   searchVideosService,
   updateVideoService,
 } from '../services/videoService';
+import { takeYoutubeSearch } from '../services/videoSearchQuota';
 
 // GET /api/videos?exerciseName=... - Buscar videos de YouTube
 export const searchVideos = async (req: Request, res: Response) => {
@@ -15,8 +16,8 @@ export const searchVideos = async (req: Request, res: Response) => {
   try {
     const { exerciseName } = req.query;
     if (!exerciseName) return sendError(res, 400, 'Faltan parámetros requeridos');
-    const result = await searchVideosService(String(exerciseName));
-    if (!result.ok) return sendError(res, result.status, result.message, result.details);
+    const result = await searchVideosService(String(exerciseName), () => takeYoutubeSearch(userId));
+    if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Videos obtenidos correctamente', result.data);
   } catch (error) {
     return sendError(res, 500, 'Error interno del servidor');
