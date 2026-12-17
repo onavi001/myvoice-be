@@ -29,7 +29,7 @@ import {
 } from '../services/routineAiService';
 import { upsertTrainingProfileService } from '../services/trainingProfileService';
 import { buildSessionExercisePlan } from '../services/routineExercisePlan';
-import { limitIssueMessage } from '../validators/limits';
+import { LIMITS, TOO_MANY_DAYS, limitIssueMessage } from '../validators/limits';
 
 async function populateRoutineById(routineId: string) {
   return Routine.findById(routineId).populate({
@@ -321,6 +321,7 @@ export const addDayToRoutine = async (req: Request, res: Response) => {
         limitIssueMessage(parsed.error.issues) ?? 'Datos de día inválidos',
         parsed.error.issues
       );
+    if ((routine.days?.length ?? 0) >= LIMITS.days) return sendError(res, 400, TOO_MANY_DAYS);
     const { dayName, musclesWorked, warmupOptions, explanation, exercises } = parsed.data;
     const day = await addDayWithExercises({
       routineId,

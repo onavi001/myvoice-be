@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LIMITS, limitedList, limitedNumber, limitedText } from './limits';
+import { LIMITS, TOO_MANY_DAYS, TOO_MANY_EXERCISES, limitedList, limitedNumber, limitedText } from './limits';
 import { videoRefSchema } from './videoValidators';
 
 const exerciseInputSchema = z.object({
@@ -37,20 +37,20 @@ export const dayInputSchema = z.object({
   musclesWorked: limitedList('Músculos').default([]),
   warmupOptions: limitedList('Calentamiento').default([]),
   explanation: limitedText('Explicación', LIMITS.long).default(''),
-  exercises: z.array(exerciseInputSchema).default([]),
+  exercises: z.array(exerciseInputSchema).max(LIMITS.exercisesPerDay, TOO_MANY_EXERCISES).default([]),
 });
 
 export const createRoutineSchema = z.object({
   name: limitedText('Nombre', LIMITS.name).min(1),
   // couchId no se acepta aquí: las rutinas de coach se asignan solo vía /api/coaches.
   // Zod descarta el campo si un cliente viejo lo envía.
-  days: z.array(dayInputSchema).default([]),
+  days: z.array(dayInputSchema).max(LIMITS.days, TOO_MANY_DAYS).default([]),
 });
 
 export const updateRoutineSchema = z.object({
   routineData: z.object({
     name: limitedText('Nombre', LIMITS.name).min(1).optional(),
-    days: z.array(dayInputSchema),
+    days: z.array(dayInputSchema).max(LIMITS.days, TOO_MANY_DAYS),
   }),
 });
 

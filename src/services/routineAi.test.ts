@@ -6,7 +6,7 @@ import {
   parseGroqJSONContent,
   type GeneratedDay,
 } from './routineAiParsing';
-import { dayInputSchema } from '../validators/routineValidators';
+import { createRoutineSchema, dayInputSchema } from '../validators/routineValidators';
 
 vi.mock('./groqService', () => ({ requestGroqJson: vi.fn(), requestGroqJsonWithVision: vi.fn() }));
 const { requestGroqJson } = await import('./groqService');
@@ -98,6 +98,22 @@ describe('valores raros de la IA', () => {
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
     expect(normalized.exercises[0].tips).toHaveLength(30);
     expect(normalized.exercises[0].weight).toBe(0);
+  });
+
+  it('recorta días y ejercicios de más para que la rutina se pueda guardar', () => {
+    const content = JSON.stringify({
+      days: Array.from({ length: 70 }, (_, i) => ({
+        dayName: `D${i}`,
+        exercises: Array.from({ length: 60 }, () => ({ name: 'Sentadilla', sets: 3, reps: 10 })),
+      })),
+    });
+
+    const days = daysFromGroqContent(content);
+
+    expect(days).toHaveLength(60);
+    expect(days[0].exercises).toHaveLength(50);
+    const parsed = createRoutineSchema.safeParse({ name: 'Importada', days });
+    expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
   });
 
   it('normalizeGeneratedDay produce un día que el validador de rutinas acepta', () => {

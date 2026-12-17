@@ -22,7 +22,14 @@ export const LIMITS = {
   reps: 1000,
   /** Peso en kg o lb: por encima de cualquier récord, para frenar un dato mal escrito. */
   weight: 2000,
+  /** Días de una rutina: holgado para planes de varias semanas día a día. */
+  days: 60,
+  /** Ejercicios de un día. */
+  exercisesPerDay: 50,
 } as const;
+
+export const TOO_MANY_DAYS = `Días: máximo ${LIMITS.days}`;
+export const TOO_MANY_EXERCISES = `Ejercicios por día: máximo ${LIMITS.exercisesPerDay}`;
 
 /** Texto con un máximo y un mensaje que dice qué campo se pasó. */
 export const limitedText = (label: string, max: number) => z.string().max(max, `${label}: máximo ${max} caracteres`);

@@ -4,6 +4,7 @@ import Exercise from '../models/Exercise';
 import Routine from '../models/Routine';
 import { buildRoutineAccessQuery } from './routineService';
 import type { AddExerciseInput } from '../validators/routineValidators';
+import { LIMITS, TOO_MANY_EXERCISES } from '../validators/limits';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -57,6 +58,9 @@ export async function addExerciseToDayService(
   if (!ownsDay) return { ok: false, status: 403, message: 'No autorizado' };
   const day = await Day.findById(dayId);
   if (!day) return { ok: false, status: 404, message: 'Día no encontrado' };
+  if ((day.exercises?.length ?? 0) >= LIMITS.exercisesPerDay) {
+    return { ok: false, status: 400, message: TOO_MANY_EXERCISES };
+  }
   const exercise = await Exercise.create(exercisePayload);
   day.set('exercises', [
     ...(day.exercises as unknown as mongoose.Types.ObjectId[]),
