@@ -99,4 +99,19 @@ describe('límite diario de búsquedas de videos', () => {
     expect(res.status).toBe(503);
     expect(JSON.stringify(await res.json())).not.toMatch(/YOUTUBE_API_KEY/);
   });
+
+  it.each([
+    ['vacío', '   ', 'Faltan parámetros requeridos'],
+    ['demasiado largo', 'a'.repeat(201), 'Nombre del ejercicio: máximo 200 caracteres'],
+  ])('rechaza un nombre %s sin gastar cuota de YouTube', async (_label, name, message) => {
+    const res = await search(await tokenFor(`eva${name.length}@correo.com`), name);
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe(message);
+    expect(youtubeCalls).toBe(0);
+    expect(await VideoSearchCache.countDocuments({ query: name.trim() })).toBe(0);
+  });
+
+  it('acepta un nombre de 200 caracteres', async () => {
+    expect((await search(await tokenFor('fer@correo.com'), 'b'.repeat(200))).status).toBe(200);
+  });
 });
