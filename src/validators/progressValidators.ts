@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isObjectIdString } from '../utils/objectId';
-import { LIMITS, limitedText } from './limits';
+import { LIMITS, limitedNumber, limitedText } from './limits';
 
 export const isDateString = (value: string) => !Number.isNaN(Date.parse(value));
 
@@ -20,11 +20,11 @@ const progressFields = {
   dayName: limitedText('Día', LIMITS.name).min(1),
   exerciseId: objectId,
   exerciseName: limitedText('Ejercicio', LIMITS.name).min(1),
-  sets: z.number().int().nonnegative(),
-  reps: z.number().int().nonnegative(),
+  sets: limitedNumber('Series', LIMITS.sets).int().nonnegative(),
+  reps: limitedNumber('Repeticiones', LIMITS.reps).int().nonnegative(),
   repsUnit: z.enum(['count', 'seconds']),
   weightUnit: z.enum(['kg', 'lb']),
-  weight: z.number().nonnegative(),
+  weight: limitedNumber('Peso', LIMITS.weight).nonnegative(),
   notes: limitedText('Notas', LIMITS.long),
   date: z
     .string()

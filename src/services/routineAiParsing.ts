@@ -63,8 +63,8 @@ export function daysFromGroqContent(content: string | null): Array<ReturnType<ty
 // La IA no siempre respeta el formato: puede mandar números con decimales o negativos, números como texto,
 // listas con valores que no son texto o elementos null. Todo lo que sale de aquí se guarda después con los
 // validadores de rutinas y ejercicios, así que tiene que cumplirlos.
-const MAX_SETS = 100;
-const MAX_REPS = 1000;
+const MAX_SETS = LIMITS.sets;
+const MAX_REPS = LIMITS.reps;
 
 function toNumber(value: unknown): number {
   if (typeof value === 'number') return value;
@@ -111,7 +111,7 @@ export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
     reps: toCount(exercise.reps, 10, MAX_REPS),
     repsUnit: exercise.repsUnit === 'seconds' ? ('seconds' as const) : ('count' as const),
     weightUnit: exercise.weightUnit === 'lb' ? ('lb' as const) : ('kg' as const),
-    weight: Number.isFinite(weight) && weight >= 0 ? weight : 0,
+    weight: Number.isFinite(weight) && weight >= 0 && weight <= LIMITS.weight ? weight : 0,
     rest: toLimitedText(exercise.rest, LIMITS.short) || '60',
     tips: toTextList(exercise.tips, LIMITS.tip),
     notes: toLimitedText(exercise.notes, LIMITS.long),

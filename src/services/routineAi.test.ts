@@ -83,6 +83,7 @@ describe('valores raros de la IA', () => {
       exercises: [
         {
           name: long(500),
+          weight: 9000,
           notes: long(9000),
           rest: long(300),
           tips: Array(40).fill(long(900)),
@@ -96,6 +97,7 @@ describe('valores raros de la IA', () => {
     const parsed = dayInputSchema.safeParse(normalized);
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
     expect(normalized.exercises[0].tips).toHaveLength(30);
+    expect(normalized.exercises[0].weight).toBe(0);
   });
 
   it('normalizeGeneratedDay produce un día que el validador de rutinas acepta', () => {

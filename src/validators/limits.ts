@@ -16,6 +16,12 @@ export const LIMITS = {
   long: 4000,
   /** Elementos de cada lista (músculos, consejos, calentamiento, objetivos). */
   listItems: 30,
+  /** Series de un ejercicio (lo mismo que acepta el temporizador de la app). */
+  sets: 100,
+  /** Repeticiones o segundos por serie. */
+  reps: 1000,
+  /** Peso en kg o lb: por encima de cualquier récord, para frenar un dato mal escrito. */
+  weight: 2000,
 } as const;
 
 /** Texto con un máximo y un mensaje que dice qué campo se pasó. */
@@ -28,3 +34,6 @@ export const limitedList = (label: string, itemMax: number = LIMITS.short) =>
 /** El mensaje del primer límite superado, para mostrarlo en lugar del genérico "datos inválidos". */
 export const limitIssueMessage = (issues: z.core.$ZodIssue[]): string | undefined =>
   issues.find((issue) => issue.code === 'too_big')?.message;
+
+/** Número con un máximo y un mensaje que dice qué campo se pasó. */
+export const limitedNumber = (label: string, max: number) => z.number().max(max, `${label}: máximo ${max}`);
