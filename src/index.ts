@@ -29,6 +29,7 @@ import feedbackRoutes from './routes/feedbackRoutes';
 import { apiNotFound, errorHandler } from './middleware/errorHandler';
 import { createCorsOptions } from './utils/corsOptions';
 import { applySecurityHeaders } from './middleware/securityHeaders';
+import cspReportRoutes from './routes/cspReportRoutes';
 
 const app = express();
 // Vercel pone delante un proxy que reescribe X-Forwarded-For con la IP pública del cliente. Confiando en ese único
@@ -74,6 +75,15 @@ const signupLimiter = rateLimit({
     data: null,
     error: 'SIGNUP_RATE_LIMIT_EXCEEDED',
   },
+});
+
+// Informes CSP de la web: límite propio para no gastar el de la API de quien usa la app desde esa conexión.
+const cspReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Demasiados informes', data: null, error: 'RATE_LIMIT_EXCEEDED' },
 });
 
 // Configuración de swagger-jsdoc
@@ -204,6 +214,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: t
 
 app.use(cors(createCorsOptions()));
 app.use(express.json({ limit: '10mb' }));
+app.use('/api/csp-report', cspReportLimiter, cspReportRoutes);
 app.use('/api', apiLimiter);
 
 app.post('/api/users', signupLimiter);
