@@ -1,11 +1,27 @@
 import mongoose from 'mongoose';
+import Day from '../models/Day';
 import Progress from '../models/Progress';
+import Routine from '../models/Routine';
 import { LIMITS, TOO_MANY_PROGRESS } from '../validators/limits';
 import type { ProgressInput, ProgressUpdateInput } from '../validators/progressValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
 type ServiceResult<T> = ServiceOk<T> | ServiceError;
+
+const NOT_YOUR_EXERCISE: ServiceError = { ok: false, status: 404, message: 'Ese ejercicio no está en tus rutinas' };
+
+/** El ejercicio está en ese día, el día en esa rutina y la rutina es del usuario (propia o asignada por su coach). */
+async function isOwnExercise(
+  userId: string,
+  ids: { routineId: string; dayId: string; exerciseId: string }
+): Promise<boolean> {
+  const [routine, day] = await Promise.all([
+    Routine.exists({ _id: ids.routineId, userId, days: ids.dayId }),
+    Day.exists({ _id: ids.dayId, exercises: ids.exerciseId }),
+  ]);
+  return Boolean(routine && day);
+}
 
 export async function listProgressService(
   userId: string,
@@ -29,6 +45,7 @@ export async function createProgressService(userId: string, payload: ProgressInp
     date: payload.date ? new Date(payload.date) : new Date(),
     userId: new mongoose.Types.ObjectId(userId),
   };
+  if (!(await isOwnExercise(userId, payload))) return NOT_YOUR_EXERCISE;
   if ((await Progress.countDocuments({ userId: data.userId })) >= LIMITS.progressPerUser) {
     return { ok: false, status: 400, message: TOO_MANY_PROGRESS };
   }
@@ -41,6 +58,21 @@ export async function updateProgressService(
   progressId: string,
   payload: ProgressUpdateInput
 ): Promise<ServiceResult<unknown>> {
+  // Un registro antiguo puede apuntar a una rutina ya borrada: solo se comprueban los ids si cambian.
+  if (payload.routineId || payload.dayId || payload.exerciseId) {
+    const current = await Progress.findOne({ _id: progressId, userId }).select('routineId dayId exerciseId').lean();
+    if (!current) return { ok: false, status: 404, message: 'Progreso no encontrado' };
+    const next = {
+      routineId: payload.routineId ?? String(current.routineId),
+      dayId: payload.dayId ?? String(current.dayId),
+      exerciseId: payload.exerciseId ?? String(current.exerciseId),
+    };
+    const changed =
+      next.routineId !== String(current.routineId) ||
+      next.dayId !== String(current.dayId) ||
+      next.exerciseId !== String(current.exerciseId);
+    if (changed && !(await isOwnExercise(userId, next))) return NOT_YOUR_EXERCISE;
+  }
   const updatePayload: Record<string, unknown> = { ...payload };
   if (payload.routineId) updatePayload.routineId = new mongoose.Types.ObjectId(payload.routineId);
   if (payload.dayId) updatePayload.dayId = new mongoose.Types.ObjectId(payload.dayId);

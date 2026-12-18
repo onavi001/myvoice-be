@@ -352,9 +352,12 @@ describe('máximos por cuenta', () => {
     const base = { ...progressBody(), userId: user._id, repsUnit: 'count', weightUnit: 'kg', weight: 0 };
     await Progress.collection.insertMany(Array.from({ length: 19999 }, () => ({ ...base, date: new Date() })));
     const token = signSessionToken(user);
+    const { day, ex } = await seedRoutine(user._id);
+    const routine = await Routine.findOne({ userId: user._id }).lean();
+    const owned = { ...progressBody(), routineId: String(routine!._id), dayId: day.id, exerciseId: ex.id };
 
-    expect((await request('POST', '/api/progress', token, progressBody())).status).toBe(201);
-    const res = await request('POST', '/api/progress', token, progressBody());
+    expect((await request('POST', '/api/progress', token, owned)).status).toBe(201);
+    const res = await request('POST', '/api/progress', token, owned);
 
     expect(res.status).toBe(400);
     expect((await res.json()).message).toBe(
