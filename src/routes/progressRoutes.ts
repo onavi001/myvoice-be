@@ -76,6 +76,16 @@ router.use(requireAuth);
 
 router.get('/', listProgress);
 router.post('/', createProgress);
+/**
+ * @openapi
+ * /api/progress:
+ *   delete:
+ *     tags: [Progress]
+ *     summary: Borrar todo el progreso del usuario
+ *     responses:
+ *       200:
+ *         description: Progreso borrado
+ */
 router.delete('/', clearProgress);
 router.put('/:id', updateProgress);
 router.delete('/:id', deleteProgress);

@@ -12,6 +12,123 @@ import { requireAuth, requireRole } from '../middleware/auth';
 
 const router = Router();
 
+/**
+ * @openapi
+ * /api/admin/user:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Última solicitud para ser coach del usuario autenticado
+ *     responses:
+ *       200:
+ *         description: La solicitud con los datos del usuario, o null si no hay
+ *       403:
+ *         description: Solo para usuarios con rol user
+ * /api/admin/coach-requests:
+ *   post:
+ *     tags: [Admin]
+ *     summary: Solicitar ser coach
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [message]
+ *             properties:
+ *               message:
+ *                 type: string
+ *                 maxLength: 500
+ *     responses:
+ *       201:
+ *         description: Solicitud creada
+ *       400:
+ *         description: Mensaje vacío o de más de 500 caracteres, o ya hay una solicitud pendiente
+ *       403:
+ *         description: Solo usuarios pueden solicitar
+ *   get:
+ *     tags: [Admin]
+ *     summary: Listar solicitudes para ser coach (solo admin)
+ *     responses:
+ *       200:
+ *         description: Solicitudes, de la más reciente a la más antigua
+ *       403:
+ *         description: No es administrador
+ * /api/admin/coach-requests/{requestId}/approve:
+ *   post:
+ *     tags: [Admin]
+ *     summary: Aprobar solicitud (el usuario pasa a coach; solo admin)
+ *     parameters:
+ *       - in: path
+ *         name: requestId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Solicitud aprobada
+ *       400:
+ *         description: Id inválido o el usuario ya no es atleta
+ *       404:
+ *         description: Solicitud no encontrada
+ * /api/admin/coach-requests/{requestId}/reject:
+ *   post:
+ *     tags: [Admin]
+ *     summary: Rechazar solicitud (solo admin)
+ *     parameters:
+ *       - in: path
+ *         name: requestId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Solicitud rechazada
+ *       400:
+ *         description: Id inválido
+ *       404:
+ *         description: Solicitud no encontrada
+ * /api/admin/users:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Listar usuarios (solo admin)
+ *     responses:
+ *       200:
+ *         description: Usuarios con id, nombre, correo y rol
+ * /api/admin/users/{id}:
+ *   put:
+ *     tags: [Admin]
+ *     summary: Editar nombre, correo o rol de un usuario (solo admin)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               username:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               role:
+ *                 type: string
+ *                 enum: [user, coach, admin]
+ *     responses:
+ *       200:
+ *         description: Usuario actualizado
+ *       400:
+ *         description: Datos inválidos o correo ya en uso
+ *       404:
+ *         description: Usuario no encontrado
+ *       409:
+ *         description: Quitaría el rol al último administrador
+ */
+
 /** Usuario autenticado: ver y enviar solicitud para ser coach */
 router.get('/user', requireAuth, getUserCoachRequest);
 router.post('/coach-requests', requireAuth, createCoachRequest);
