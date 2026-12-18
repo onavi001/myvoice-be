@@ -26,10 +26,17 @@ export const LIMITS = {
   days: 60,
   /** Ejercicios de un día. */
   exercisesPerDay: 50,
+  /** Rutinas de una cuenta (propias y asignadas por un coach). */
+  routinesPerUser: 100,
+  /** Registros de progreso de una cuenta: años de entrenamiento diario. */
+  progressPerUser: 20000,
 } as const;
 
 export const TOO_MANY_DAYS = `Días: máximo ${LIMITS.days}`;
 export const TOO_MANY_EXERCISES = `Ejercicios por día: máximo ${LIMITS.exercisesPerDay}`;
+export const TOO_MANY_ROUTINES = `Puedes tener como máximo ${LIMITS.routinesPerUser} rutinas. Borra alguna para crear otra.`;
+export const CLIENT_TOO_MANY_ROUTINES = `El cliente ya tiene el máximo de ${LIMITS.routinesPerUser} rutinas.`;
+export const TOO_MANY_PROGRESS = `Llegaste al máximo de ${LIMITS.progressPerUser} registros de progreso. Borra algunos antiguos para seguir registrando.`;
 
 /** Texto con un máximo y un mensaje que dice qué campo se pasó. */
 export const limitedText = (label: string, max: number) => z.string().max(max, `${label}: máximo ${max} caracteres`);

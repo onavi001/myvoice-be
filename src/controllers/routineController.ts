@@ -29,7 +29,7 @@ import {
 } from '../services/routineAiService';
 import { upsertTrainingProfileService } from '../services/trainingProfileService';
 import { buildSessionExercisePlan } from '../services/routineExercisePlan';
-import { LIMITS, TOO_MANY_DAYS, limitIssueMessage } from '../validators/limits';
+import { LIMITS, TOO_MANY_DAYS, TOO_MANY_ROUTINES, limitIssueMessage } from '../validators/limits';
 
 async function populateRoutineById(routineId: string) {
   return Routine.findById(routineId).populate({
@@ -119,6 +119,9 @@ export const createRoutine = async (req: Request, res: Response) => {
       );
     }
     const { name, days } = parsed.data;
+    if ((await Routine.countDocuments({ userId })) >= LIMITS.routinesPerUser) {
+      return sendError(res, 400, TOO_MANY_ROUTINES);
+    }
 
     const routineId = await createRoutineWithRelations({
       userId,

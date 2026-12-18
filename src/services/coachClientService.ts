@@ -10,7 +10,7 @@ import { CLIENT_PROFILE_SELECT, coachNotesFor, serializeClientForCoach } from '.
 import { parseGoals } from '../utils/goals';
 import type { ServiceResult } from './serviceResult';
 import { localDateKey, localDaysBetween, startOfLocalWeek } from '../utils/userDay';
-import { limitIssueMessage } from '../validators/limits';
+import { CLIENT_TOO_MANY_ROUTINES, LIMITS, limitIssueMessage } from '../validators/limits';
 import { updateProfileSchema } from '../validators/profileValidators';
 
 async function buildClientActivitySummaries(
@@ -187,6 +187,9 @@ export async function assignClientRoutineService(
   if (!sourceRoutine) return { ok: false, status: 404, message: 'Rutina no encontrada' };
   if (sourceRoutine.userId.toString() !== coachId) {
     return { ok: false, status: 403, message: 'Solo puedes asignar rutinas que hayas creado' };
+  }
+  if ((await Routine.countDocuments({ userId: clientId })) >= LIMITS.routinesPerUser) {
+    return { ok: false, status: 400, message: CLIENT_TOO_MANY_ROUTINES };
   }
 
   const trimmedMessage = coachMessage?.trim().slice(0, COACH_ASSIGNMENT_MESSAGE_MAX);

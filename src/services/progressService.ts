@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Progress from '../models/Progress';
+import { LIMITS, TOO_MANY_PROGRESS } from '../validators/limits';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -27,6 +28,9 @@ export async function createProgressService(userId: string, payload: any): Promi
     date: payload.date ? new Date(payload.date) : new Date(),
     userId: new mongoose.Types.ObjectId(userId),
   };
+  if ((await Progress.countDocuments({ userId: data.userId })) >= LIMITS.progressPerUser) {
+    return { ok: false, status: 400, message: TOO_MANY_PROGRESS };
+  }
   const created = await Progress.create(data);
   return { ok: true, data: created };
 }
