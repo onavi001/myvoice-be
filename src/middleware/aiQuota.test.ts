@@ -24,6 +24,12 @@ beforeAll(async () => {
     req.userId = req.header('x-user') || undefined;
     next();
   });
+  // Una generación lenta: la app deja de esperar antes de que termine.
+  app.post('/slow', requireAiQuota('aiImport'), (_req, res) => {
+    setTimeout(() => {
+      if (!res.writableEnded) res.status(200).json({ message: 'tarde' });
+    }, 400);
+  });
   app.post('/import', requireAiQuota('aiImport'), (_req, res) => {
     if (failNext) return res.status(500).json({ message: 'IA caída' });
     return res.status(200).json({ message: 'ok' });
@@ -65,6 +71,23 @@ describe('requireAiQuota', () => {
     failNext = true;
     expect((await call()).status).toBe(500);
     await new Promise((r) => setTimeout(r, 50)); // el refund corre al terminar la respuesta
+    expect(await used()).toBe(0);
+  });
+
+  it('devuelve la unidad si la app corta la conexión antes de recibir la respuesta', async () => {
+    const controller = new AbortController();
+    const pending = fetch(`${baseUrl}/slow`, {
+      method: 'POST',
+      headers: { 'x-user': userId },
+      signal: controller.signal,
+    }).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await used()).toBe(1);
+
+    controller.abort();
+    await pending;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
     expect(await used()).toBe(0);
   });
 

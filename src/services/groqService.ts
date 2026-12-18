@@ -27,6 +27,19 @@ const GROQ_VISION_MODELS = [
 ] as const;
 const GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile';
 
+/** Por debajo de esto no vale la pena empezar otra llamada: no alcanzaría a responder. */
+const MIN_CALL_MS = 1000;
+
+/**
+ * Tiempo para la próxima llamada: el de su tipo, recortado a lo que queda hasta `deadline` (epoch ms).
+ * 0 si ya no queda tiempo suficiente.
+ */
+function callTimeout(timeoutMs: number, deadline?: number): number {
+  if (deadline === undefined) return timeoutMs;
+  const left = deadline - Date.now();
+  return left < MIN_CALL_MS ? 0 : Math.min(timeoutMs, left);
+}
+
 async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: number) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -41,7 +54,8 @@ async function requestGroqCompletion(
   messages: GroqTextMessage[] | GroqVisionMessage[],
   temperature: number,
   model: string,
-  timeoutMs: number
+  timeoutMs: number,
+  deadline?: number
 ): Promise<string | null> {
   if (!GROQ_API_KEY) return null;
 
@@ -53,6 +67,8 @@ async function requestGroqCompletion(
 
   // Retry simple para mejorar resiliencia ante fallos transitorios.
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const attemptTimeout = callTimeout(timeoutMs, deadline);
+    if (attemptTimeout === 0) return null;
     const response = await fetchWithTimeout(
       'https://api.groq.com/openai/v1/chat/completions',
       {
@@ -63,7 +79,7 @@ async function requestGroqCompletion(
         },
         body: JSON.stringify(payload),
       },
-      timeoutMs
+      attemptTimeout
     );
 
     if (!response.ok) {
@@ -85,7 +101,8 @@ async function requestGroqCompletion(
   return null;
 }
 
-export async function requestGroqJson(prompt: string): Promise<string | null> {
+/** `deadline` (epoch ms, opcional): no se empiezan llamadas ni reintentos que terminarían después. */
+export async function requestGroqJson(prompt: string, deadline?: number): Promise<string | null> {
   return requestGroqCompletion(
     [
       {
@@ -99,11 +116,16 @@ export async function requestGroqJson(prompt: string): Promise<string | null> {
     ],
     0.5,
     GROQ_TEXT_MODEL,
-    GROQ_TEXT_TIMEOUT_MS
+    GROQ_TEXT_TIMEOUT_MS,
+    deadline
   );
 }
 
-export async function requestGroqJsonWithVision(prompt: string, imageDataUrls: string[]): Promise<string | null> {
+export async function requestGroqJsonWithVision(
+  prompt: string,
+  imageDataUrls: string[],
+  deadline?: number
+): Promise<string | null> {
   if (!GROQ_API_KEY || imageDataUrls.length === 0) return null;
 
   const userContent: GroqVisionContentPart[] = [
@@ -127,8 +149,9 @@ export async function requestGroqJsonWithVision(prompt: string, imageDataUrls: s
   ];
 
   for (const model of GROQ_VISION_MODELS) {
+    if (callTimeout(GROQ_VISION_TIMEOUT_MS, deadline) === 0) break;
     try {
-      const content = await requestGroqCompletion(messages, 0.2, model, GROQ_VISION_TIMEOUT_MS);
+      const content = await requestGroqCompletion(messages, 0.2, model, GROQ_VISION_TIMEOUT_MS, deadline);
       if (content) return content;
     } catch (error) {
       console.error(`[Groq] Vision model ${model} failed:`, error);

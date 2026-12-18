@@ -1,6 +1,6 @@
 // Generación e importación de rutinas con IA. Los detalles viven en routineAiParsing, routineAiPrompts y routineAiFallback.
 import mongoose from 'mongoose';
-import { GROQ_API_KEY } from '../config';
+import { GROQ_API_KEY, ROUTINE_IMPORT_BUDGET_MS } from '../config';
 import { requestGroqJson, requestGroqJsonWithVision } from './groqService';
 import {
   buildSessionExercisePlan,
@@ -178,11 +178,13 @@ export async function generateRoutineFromImport(input: {
 
   let generatedDays: Array<ReturnType<typeof normalizeGeneratedDay>> = [];
   let detectedName = name;
+  // Los tres intentos comparten el plazo: sin él podían sumar varios minutos y la app dejaba de esperar antes.
+  const deadline = Date.now() + ROUTINE_IMPORT_BUDGET_MS;
 
   // 1) Imagenes / capturas (vision)
   if (images.length > 0) {
     try {
-      const content = await requestGroqJsonWithVision(prompt, images);
+      const content = await requestGroqJsonWithVision(prompt, images, deadline);
       generatedDays = daysFromGroqContent(content);
       const parsed = content ? parseGroqJSONContent(content) : null;
       if (parsed?.name?.trim()) detectedName = parsed.name.trim();
@@ -200,7 +202,7 @@ export async function generateRoutineFromImport(input: {
       const textPrompt = `${prompt}
 
 IMPORTANTE: No hay imagenes adjuntas. Usa UNICAMENTE el texto extraido del documento para reconstruir la rutina.`;
-      const content = await requestGroqJson(textPrompt);
+      const content = await requestGroqJson(textPrompt, deadline);
       generatedDays = daysFromGroqContent(content);
       const parsed = content ? parseGroqJSONContent(content) : null;
       if (parsed?.name?.trim()) detectedName = parsed.name.trim();
@@ -222,7 +224,7 @@ Tambien dispones de este texto OCR/extraido del mismo material:
 ${extractedText}
 """
 Combina imagen y texto para maximizar precision.`;
-      const content = await requestGroqJsonWithVision(hybridPrompt, images);
+      const content = await requestGroqJsonWithVision(hybridPrompt, images, deadline);
       generatedDays = daysFromGroqContent(content);
       const parsed = content ? parseGroqJSONContent(content) : null;
       if (parsed?.name?.trim()) detectedName = parsed.name.trim();

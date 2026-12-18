@@ -21,12 +21,21 @@ export const requireAiQuota = (feature: AiFeature) => async (req: Request, res: 
       return sendError(res, 429, aiQuotaExceededMessage(feature), 'AI_QUOTA_EXCEEDED');
     }
 
+    // Se devuelve si la respuesta es un error o si la app cortó la conexión antes de recibirla (por ejemplo,
+    // porque dejó de esperar): en ese caso el usuario no obtuvo la rutina. 'close' llega también tras 'finish'.
+    let refunded = false;
+    const refund = () => {
+      if (refunded) return;
+      refunded = true;
+      refundAiQuota(userId, feature, month).catch((error) =>
+        console.error('[aiQuota] No se pudo devolver la cuota:', error)
+      );
+    };
     res.on('finish', () => {
-      if (res.statusCode >= 400) {
-        refundAiQuota(userId, feature, month).catch((error) =>
-          console.error('[aiQuota] No se pudo devolver la cuota:', error)
-        );
-      }
+      if (res.statusCode >= 400) refund();
+    });
+    res.on('close', () => {
+      if (!res.writableFinished) refund();
     });
     next();
   } catch (error) {
