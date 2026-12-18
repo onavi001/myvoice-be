@@ -17,6 +17,8 @@ import { requireAuth, requireRole } from '../middleware/auth';
  *     responses:
  *       200:
  *         description: Lista de videos
+ *       400:
+ *         description: exerciseName vacío o de más de 200 caracteres (no gasta cuota de YouTube)
  *       429:
  *         description: La cuenta ya hizo hoy 25 búsquedas que no estaban en caché
  *       502:

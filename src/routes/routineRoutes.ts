@@ -26,6 +26,21 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Lista de rutinas
+ *   post:
+ *     tags: [Routines]
+ *     summary: Crear rutina
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *     responses:
+ *       201:
+ *         description: Rutina creada
+ *       400:
+ *         description: Datos inválidos o fuera de límites (Textos con máximo de caracteres, listas de hasta 30 elementos, hasta 60 días y 50 ejercicios por día; series ≤ 100, repeticiones ≤ 1000, peso ≤ 2000. El mensaje dice qué límite se superó.), o la cuenta ya tiene 100 rutinas
  * /api/routines/{routineId}:
  *   get:
  *     tags: [Routines]
@@ -57,6 +72,8 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Rutina actualizada
+ *       400:
+ *         description: Datos inválidos o fuera de límites (Textos con máximo de caracteres, listas de hasta 30 elementos, hasta 60 días y 50 ejercicios por día; series ≤ 100, repeticiones ≤ 1000, peso ≤ 2000. El mensaje dice qué límite se superó.)
  * /api/routines/{routineId}/days:
  *   post:
  *     tags: [Routines]
@@ -77,7 +94,7 @@ router.use(requireAuth);
  *       201:
  *         description: Día agregado
  *       400:
- *         description: Datos de día inválidos (dayName es obligatorio)
+ *         description: Datos de día inválidos (dayName es obligatorio), fuera de límites, o la rutina ya tiene 60 días
  */
 
 router.get('/', listRoutines);
@@ -94,6 +111,8 @@ router.post('/', createRoutine);
  *     responses:
  *       200:
  *         description: Generación exitosa
+ *       400:
+ *         description: Nombre de más de 120 caracteres, notas de más de 1000, u objetivo, nivel, equipo o sexo biológico que no existen (no llama a la IA)
  *       429:
  *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
  */
@@ -111,7 +130,7 @@ router.post('/generate', requireAiQuota('aiGenerate'), generateRoutine);
  *       200:
  *         description: Generación exitosa
  *       400:
- *         description: Sin imágenes ni texto legible
+ *         description: Sin imágenes ni texto legible, o nombre o notas demasiado largos
  *       422:
  *         description: La IA no pudo leer una rutina en el material enviado
  *       429:

@@ -20,6 +20,21 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Lista de progreso
+ *   post:
+ *     tags: [Progress]
+ *     summary: Registrar progreso
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [routineId, routineName, dayId, dayName, exerciseId, exerciseName, sets, reps]
+ *     responses:
+ *       201:
+ *         description: Progreso creado
+ *       400:
+ *         description: Datos inválidos o fuera de límites (series ≤ 100, repeticiones ≤ 1000, peso ≤ 2000, notas ≤ 4000), fecha futura, o la cuenta ya tiene 20000 registros
  * /api/progress/{id}:
  *   put:
  *     tags: [Progress]
@@ -39,6 +54,8 @@ router.use(requireAuth);
  *     responses:
  *       200:
  *         description: Progreso actualizado
+ *       400:
+ *         description: Datos inválidos o fuera de límites
  *   delete:
  *     tags: [Progress]
  *     summary: Eliminar progreso

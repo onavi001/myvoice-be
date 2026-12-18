@@ -27,7 +27,29 @@ router.use(requireAuth);
  *       200:
  *         description: Día actualizado
  *       400:
- *         description: dayName ausente o no es texto
+ *         description: dayName ausente, no es texto o supera 200 caracteres
+ * /api/days/{id}/exercises:
+ *   post:
+ *     tags: [Days]
+ *     summary: Agregar ejercicio a un día
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *     responses:
+ *       201:
+ *         description: Ejercicio agregado
+ *       400:
+ *         description: Datos inválidos o fuera de límites, o el día ya tiene 50 ejercicios
  */
 
 router.put('/:id', updateDay);
