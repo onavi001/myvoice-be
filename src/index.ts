@@ -28,12 +28,14 @@ import appRoutes from './routes/appRoutes';
 import feedbackRoutes from './routes/feedbackRoutes';
 import { apiNotFound, errorHandler } from './middleware/errorHandler';
 import { createCorsOptions } from './utils/corsOptions';
+import { applySecurityHeaders } from './middleware/securityHeaders';
 
 const app = express();
 // Vercel pone delante un proxy que reescribe X-Forwarded-For con la IP pública del cliente. Confiando en ese único
 // salto, req.ip es la IP de cada usuario; sin esto, los límites por IP se compartían entre todos los que entraban
 // por el mismo proxy (los intentos de uno bloqueaban a los demás).
 app.set('trust proxy', 1);
+applySecurityHeaders(app);
 
 const apiLimiter = rateLimit({
   windowMs: API_RATE_LIMIT_WINDOW_MS,
