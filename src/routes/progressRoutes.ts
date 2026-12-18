@@ -33,6 +33,8 @@ router.use(requireAuth);
  *     responses:
  *       201:
  *         description: Progreso creado
+ *       404:
+ *         description: El ejercicio no está en ese día, el día no está en esa rutina o la rutina no es del usuario
  *       400:
  *         description: Datos inválidos o fuera de límites (series ≤ 100, repeticiones ≤ 1000, peso ≤ 2000, notas ≤ 4000), fecha futura, o la cuenta ya tiene 20000 registros
  * /api/progress/{id}:
@@ -56,6 +58,8 @@ router.use(requireAuth);
  *         description: Progreso actualizado
  *       400:
  *         description: Datos inválidos o fuera de límites
+ *       404:
+ *         description: Progreso no encontrado, o los ids nuevos no son de un ejercicio del usuario (si no cambian, no se comprueban)
  *   delete:
  *     tags: [Progress]
  *     summary: Eliminar progreso

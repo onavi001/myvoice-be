@@ -6,7 +6,10 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import Day from '../models/Day';
+import Exercise from '../models/Exercise';
 import Progress from '../models/Progress';
+import Routine from '../models/Routine';
 import User from '../models/Users';
 import { signSessionToken } from '../utils/sessionToken';
 import progressRoutes from './progressRoutes';
@@ -32,7 +35,13 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([User.deleteMany({}), Progress.deleteMany({})]);
+  await Promise.all([
+    User.deleteMany({}),
+    Progress.deleteMany({}),
+    Routine.deleteMany({}),
+    Day.deleteMany({}),
+    Exercise.deleteMany({}),
+  ]);
 });
 
 const createUser = async (name: string) =>
@@ -46,6 +55,14 @@ const request = (method: string, path: string, token: string, body?: unknown) =>
   });
 
 const id = () => new mongoose.Types.ObjectId();
+
+/** Rutina con un día y un ejercicio de `userId`: los ids que la app manda al registrar progreso. */
+async function ownedIds(userId: mongoose.Types.ObjectId, extra: Record<string, unknown> = {}) {
+  const exercise = await Exercise.create({ name: 'Press banca', sets: 4, reps: 8 });
+  const day = await Day.create({ dayName: 'Lunes', exercises: [exercise._id] });
+  const routine = await Routine.create({ userId, name: 'Fuerza', days: [day._id], ...extra });
+  return { routineId: routine.id as string, dayId: day.id as string, exerciseId: exercise.id as string };
+}
 
 const createEntry = (userId: mongoose.Types.ObjectId) =>
   Progress.create({
@@ -130,22 +147,26 @@ describe('ids y fechas mal formados', () => {
   });
 
   it('POST con datos válidos sigue creando el registro', async () => {
-    const token = signSessionToken(await createUser('ana'));
-    const res = await request('POST', '/api/progress', token, body({ date: '2026-12-01T10:00:00.000Z' }));
+    const ana = await createUser('ana');
+    const token = signSessionToken(ana);
+    const ids = await ownedIds(ana._id);
+    const res = await request('POST', '/api/progress', token, body({ ...ids, date: '2026-12-01T10:00:00.000Z' }));
     expect(res.status).toBe(201);
     expect(await Progress.countDocuments()).toBe(1);
   });
 
   it('rechaza fechas futuras, con margen para zonas horarias y relojes adelantados', async () => {
-    const token = signSessionToken(await createUser('ana'));
+    const ana = await createUser('ana');
+    const token = signSessionToken(ana);
+    const ids = await ownedIds(ana._id);
     const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
-    const future = await request('POST', '/api/progress', token, body({ date: inHours(72) }));
+    const future = await request('POST', '/api/progress', token, body({ ...ids, date: inHours(72) }));
     expect(future.status).toBe(400);
     expect(await Progress.countDocuments()).toBe(0);
 
     // Hoy en UTC+14, o un reloj algo adelantado: se acepta.
-    const created = await request('POST', '/api/progress', token, body({ date: inHours(20) }));
+    const created = await request('POST', '/api/progress', token, body({ ...ids, date: inHours(20) }));
     expect(created.status).toBe(201);
 
     const { data } = (await created.json()) as { data: { _id: string } };
@@ -157,5 +178,78 @@ describe('ids y fechas mal formados', () => {
     const token = signSessionToken(await createUser('ana'));
     expect((await request('GET', '/api/progress?routineId=abc', token)).status).toBe(400);
     expect((await request('GET', '/api/progress?startDate=ayer&endDate=hoy', token)).status).toBe(400);
+  });
+});
+
+describe('progreso de ejercicios propios', () => {
+  const entry = (ids: { routineId: string; dayId: string; exerciseId: string }) => ({
+    ...ids,
+    routineName: 'Fuerza',
+    dayName: 'Lunes',
+    exerciseName: 'Press banca',
+    sets: 4,
+    reps: 8,
+  });
+  const NOT_YOURS = 'Ese ejercicio no está en tus rutinas';
+
+  it('acepta el ejercicio de una rutina que le asignó su coach', async () => {
+    const ana = await createUser('ana');
+    const ids = await ownedIds(ana._id, { couchId: id() });
+
+    expect((await request('POST', '/api/progress', signSessionToken(ana), entry(ids))).status).toBe(201);
+  });
+
+  it('no registra progreso con la rutina de otro usuario', async () => {
+    const ana = await createUser('ana');
+    const bea = await createUser('bea');
+    const beaIds = await ownedIds(bea._id);
+
+    const res = await request('POST', '/api/progress', signSessionToken(ana), entry(beaIds));
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).message).toBe(NOT_YOURS);
+    expect(await Progress.countDocuments()).toBe(0);
+  });
+
+  it.each([
+    ['un día que no es de esa rutina', 'dayId'],
+    ['un ejercicio que no es de ese día', 'exerciseId'],
+  ])('no registra progreso con %s', async (_label, field) => {
+    const ana = await createUser('ana');
+    const ids = await ownedIds(ana._id);
+    const other = await ownedIds(ana._id);
+
+    const res = await request(
+      'POST',
+      '/api/progress',
+      signSessionToken(ana),
+      entry({ ...ids, [field]: other[field as keyof typeof other] })
+    );
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).message).toBe(NOT_YOURS);
+  });
+
+  it('edita un registro antiguo aunque su rutina ya no exista, si no cambia los ids', async () => {
+    const ana = await createUser('ana');
+    const old = await createEntry(ana._id);
+    const sameIds = { routineId: String(old.routineId), dayId: String(old.dayId), exerciseId: String(old.exerciseId) };
+
+    const res = await request('PUT', `/api/progress/${old.id}`, signSessionToken(ana), { ...entry(sameIds), sets: 6 });
+
+    expect(res.status).toBe(200);
+    expect((await Progress.findById(old.id).lean())?.sets).toBe(6);
+  });
+
+  it('no mueve un registro al ejercicio de otro usuario', async () => {
+    const ana = await createUser('ana');
+    const old = await createEntry(ana._id);
+    const beaIds = await ownedIds((await createUser('bea'))._id);
+
+    const res = await request('PUT', `/api/progress/${old.id}`, signSessionToken(ana), beaIds);
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).message).toBe(NOT_YOURS);
+    expect(String((await Progress.findById(old.id).lean())?.exerciseId)).toBe(String(old.exerciseId));
   });
 });
