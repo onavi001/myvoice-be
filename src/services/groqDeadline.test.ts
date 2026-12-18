@@ -1,4 +1,4 @@
-// Las llamadas a Groq respetan un plazo total: la app deja de esperar a los 90 s.
+// Las llamadas a Groq respetan un plazo total: Vercel corta la función a los 60 s.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config', async (importOriginal) => ({

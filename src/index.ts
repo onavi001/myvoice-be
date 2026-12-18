@@ -225,6 +225,12 @@ app.use(errorHandler);
 
 void connectDB();
 
+/**
+ * Vercel lee este objeto al construir (@vercel/node). Sin él la función se corta a los 10 s (plan Hobby) y la IA
+ * no alcanza a responder. 60 s es el máximo de Hobby sin Fluid compute.
+ */
+export const config = { maxDuration: 60 };
+
 export default app;
 
 if (!process.env.VERCEL) {
