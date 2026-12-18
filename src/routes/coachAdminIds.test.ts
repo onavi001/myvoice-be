@@ -147,3 +147,26 @@ describe('ids mal formados en rutas de admin', () => {
     }
   });
 });
+
+describe('GET /api/admin/user', () => {
+  it('devuelve la última solicitud de coach del usuario con sus datos', async () => {
+    const user = await createUser('ana', 'user');
+    const token = signSessionToken(user);
+    expect((await (await request('GET', '/api/admin/user', token)).json()).data).toBeNull();
+
+    expect((await request('POST', '/api/admin/coach-requests', token, { message: 'Quiero entrenar' })).status).toBe(
+      201
+    );
+    const res = await request('GET', '/api/admin/user', token);
+
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data).toEqual({
+      _id: expect.any(String),
+      userId: { _id: user.id, name: 'ana', email: 'ana@x.y', role: 'user' },
+      message: 'Quiero entrenar',
+      status: 'pending',
+      createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+    });
+  });
+});

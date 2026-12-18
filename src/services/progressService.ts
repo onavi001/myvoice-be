@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Progress from '../models/Progress';
 import { LIMITS, TOO_MANY_PROGRESS } from '../validators/limits';
+import type { ProgressInput, ProgressUpdateInput } from '../validators/progressValidators';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -19,7 +20,7 @@ export async function listProgressService(
   return { ok: true, data: progress };
 }
 
-export async function createProgressService(userId: string, payload: any): Promise<ServiceResult<unknown>> {
+export async function createProgressService(userId: string, payload: ProgressInput): Promise<ServiceResult<unknown>> {
   const data = {
     ...payload,
     routineId: new mongoose.Types.ObjectId(payload.routineId),
@@ -38,7 +39,7 @@ export async function createProgressService(userId: string, payload: any): Promi
 export async function updateProgressService(
   userId: string,
   progressId: string,
-  payload: any
+  payload: ProgressUpdateInput
 ): Promise<ServiceResult<unknown>> {
   const updatePayload: Record<string, unknown> = { ...payload };
   if (payload.routineId) updatePayload.routineId = new mongoose.Types.ObjectId(payload.routineId);

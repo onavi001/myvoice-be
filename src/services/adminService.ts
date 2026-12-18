@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Types } from 'mongoose';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import User from '../models/Users';
 import { ensureCoachCode, releaseAthleteLinks, releaseCoachLinks } from './coachHelpers';
@@ -114,28 +115,37 @@ export async function updateUserService(
   };
 }
 
+type PopulatedRequestUser = { _id: Types.ObjectId; username?: string; email?: string; role?: string };
+type CoachRequestWithUser = {
+  _id: Types.ObjectId;
+  userId: PopulatedRequestUser | null;
+  message: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt?: Date;
+};
+
 export async function getUserCoachRequestService(userId: string): Promise<ServiceResult<unknown>> {
   const check = await requireRole(userId, 'user');
   if (!check.ok) return check;
 
   const request = await AdminCoachRequest.findOne({ userId })
     .sort({ createdAt: -1 })
-    .populate('userId', '_id username email role')
-    .lean();
+    .populate<{ userId: PopulatedRequestUser | null }>('userId', '_id username email role')
+    .lean<CoachRequestWithUser>();
 
-  if (!request || Array.isArray(request)) return { ok: true, data: null };
+  if (!request) return { ok: true, data: null };
 
   const serializedRequest = {
-    _id: (request as any)._id,
+    _id: request._id,
     userId: {
-      _id: (request as any).userId?._id?.toString(),
-      name: (request as any).userId?.username,
-      email: (request as any).userId?.email,
-      role: (request as any).userId?.role,
+      _id: request.userId?._id?.toString(),
+      name: request.userId?.username,
+      email: request.userId?.email,
+      role: request.userId?.role,
     },
-    message: (request as any).message,
-    status: (request as any).status,
-    createdAt: (request as any).createdAt?.toISOString(),
+    message: request.message,
+    status: request.status,
+    createdAt: request.createdAt?.toISOString(),
   };
   return { ok: true, data: serializedRequest };
 }

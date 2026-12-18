@@ -49,3 +49,6 @@ export const progressSchema = z.object({
  * borraba las notas y el peso, y volvía a poner las unidades por defecto.
  */
 export const progressUpdateSchema = z.object(progressFields).partial();
+
+export type ProgressInput = z.infer<typeof progressSchema>;
+export type ProgressUpdateInput = z.infer<typeof progressUpdateSchema>;
