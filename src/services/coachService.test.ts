@@ -185,6 +185,19 @@ describe('vista del coach', () => {
     });
   });
 
+  it('no asigna una rutina a un cliente que ya tiene 100', async () => {
+    const { coach, client } = await linkedPair();
+    const sourceId = await coachRoutine(coach.id);
+    await Routine.insertMany(Array.from({ length: 100 }, (_, i) => ({ userId: client._id, name: `R${i}`, days: [] })));
+
+    expect(await assignClientRoutineService(coach.id, client.id, sourceId, 'Semana 1')).toEqual({
+      ok: false,
+      status: 400,
+      message: 'El cliente ya tiene el máximo de 100 rutinas.',
+    });
+    expect(await Routine.countDocuments({ userId: client._id })).toBe(100);
+  });
+
   it('edita objetivos y notas del cliente (objetivos separados por comas)', async () => {
     const { coach, client } = await linkedPair();
     const result = await updateClientProfileService(coach.id, client.id, { goals: 'fuerza, movilidad ,', notes: 'ok' });

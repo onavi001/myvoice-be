@@ -313,3 +313,53 @@ describe('tamaño de las rutinas', () => {
     expect(await Exercise.countDocuments()).toBe(50);
   });
 });
+
+describe('máximos por cuenta', () => {
+  const oid = () => new mongoose.Types.ObjectId();
+  const progressBody = () => ({
+    routineId: oid().toString(),
+    routineName: 'Fuerza',
+    dayId: oid().toString(),
+    dayName: 'Lunes',
+    exerciseId: oid().toString(),
+    exerciseName: 'Sentadilla',
+    sets: 3,
+    reps: 10,
+  });
+
+  it('POST /api/routines no crea la rutina 101 de una cuenta', async () => {
+    const user = await createUser();
+    await Routine.insertMany(Array.from({ length: 99 }, (_, i) => ({ userId: user._id, name: `R${i}`, days: [] })));
+    const token = signSessionToken(user);
+
+    expect((await request('POST', '/api/routines', token, routineWith({}))).status).toBe(201);
+    const res = await request('POST', '/api/routines', token, routineWith({}));
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe('Puedes tener como máximo 100 rutinas. Borra alguna para crear otra.');
+    expect(await Routine.countDocuments({ userId: user._id })).toBe(100);
+  });
+
+  it('las rutinas de otra cuenta no cuentan', async () => {
+    const user = await createUser();
+    await Routine.insertMany(Array.from({ length: 100 }, (_, i) => ({ userId: oid(), name: `R${i}`, days: [] })));
+
+    expect((await request('POST', '/api/routines', signSessionToken(user), routineWith({}))).status).toBe(201);
+  });
+
+  it('POST /api/progress no pasa de 20000 registros por cuenta', async () => {
+    const user = await createUser();
+    const base = { ...progressBody(), userId: user._id, repsUnit: 'count', weightUnit: 'kg', weight: 0 };
+    await Progress.collection.insertMany(Array.from({ length: 19999 }, () => ({ ...base, date: new Date() })));
+    const token = signSessionToken(user);
+
+    expect((await request('POST', '/api/progress', token, progressBody())).status).toBe(201);
+    const res = await request('POST', '/api/progress', token, progressBody());
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).message).toBe(
+      'Llegaste al máximo de 20000 registros de progreso. Borra algunos antiguos para seguir registrando.'
+    );
+    expect(await Progress.countDocuments({ userId: user._id })).toBe(20000);
+  }, 30000);
+});
