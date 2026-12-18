@@ -16,7 +16,7 @@ export const GROQ_TEXT_TIMEOUT_MS = process.env.GROQ_TEXT_TIMEOUT_MS
   ? Number(process.env.GROQ_TEXT_TIMEOUT_MS)
   : 25_000;
 /**
- * Tiempo total para importar una rutina con IA. Debe caber en maxDuration de vercel.json (60 s, máximo del plan
+ * Tiempo total para importar una rutina con IA. Debe caber en el maxDuration de src/index.ts (60 s, máximo del plan
  * Hobby) con margen para guardar, y quedar por debajo de los 90 s que espera la app (AI_REQUEST_TIMEOUT_MS).
  */
 export const ROUTINE_IMPORT_BUDGET_MS = process.env.ROUTINE_IMPORT_BUDGET_MS

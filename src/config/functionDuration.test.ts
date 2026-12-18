@@ -4,14 +4,11 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { GROQ_TEXT_TIMEOUT_MS, ROUTINE_IMPORT_BUDGET_MS } from './index';
 
-type VercelBuild = { src: string; config?: { maxDuration?: number } };
-
+// @vercel/node lee `export const config` del archivo de entrada sin ejecutarlo; se comprueba el texto igual.
 function maxDurationMs(): number {
-  const vercel = JSON.parse(readFileSync(resolve(__dirname, '../../vercel.json'), 'utf8')) as {
-    builds: VercelBuild[];
-  };
-  const build = vercel.builds.find((b) => b.src === 'src/index.ts');
-  return (build?.config?.maxDuration ?? 10) * 1000;
+  const entry = readFileSync(resolve(__dirname, '../index.ts'), 'utf8');
+  const match = /export const config = \{ maxDuration: (\d+) \};/.exec(entry);
+  return (match ? Number(match[1]) : 10) * 1000;
 }
 
 describe('duración máxima de la función en Vercel', () => {
