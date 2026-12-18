@@ -47,7 +47,7 @@ describe('POST /api/routines/generate-from-import: códigos de error', () => {
     expect(message).toMatch(/No se pudo interpretar/);
   });
 
-  it('todas las llamadas a la IA comparten un plazo de 80 s, antes de que la app deje de esperar', async () => {
+  it('todas las llamadas a la IA comparten un plazo de 55 s, dentro de los 60 s que Vercel deja a la función', async () => {
     vi.mocked(requestGroqJsonWithVision).mockResolvedValue('no es json');
     vi.mocked(requestGroqJson).mockResolvedValue('no es json');
     const started = Date.now();
@@ -60,8 +60,8 @@ describe('POST /api/routines/generate-from-import: códigos de error', () => {
     ];
     expect(deadlines).toHaveLength(3);
     expect(new Set(deadlines).size).toBe(1);
-    expect(deadlines[0]).toBeGreaterThanOrEqual(started + 80_000);
-    expect(deadlines[0]).toBeLessThanOrEqual(Date.now() + 80_000);
+    expect(deadlines[0]).toBeGreaterThanOrEqual(started + 55_000);
+    expect(deadlines[0]).toBeLessThanOrEqual(Date.now() + 55_000);
   });
 
   it('un error inesperado responde 500 sin mostrar el detalle interno', async () => {
