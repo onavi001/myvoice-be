@@ -52,6 +52,47 @@ router.use(requireAuth);
  *         description: Datos inválidos o fuera de límites, o el día ya tiene 50 ejercicios
  */
 
+/**
+ * @openapi
+ * /api/days/{id}:
+ *   delete:
+ *     tags: [Days]
+ *     summary: Eliminar un día con sus ejercicios
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Día eliminado
+ *       400:
+ *         description: Id inválido
+ *       403:
+ *         description: El día no es de una rutina del usuario
+ *       404:
+ *         description: Día no encontrado
+ * /api/days/{id}/reset:
+ *   put:
+ *     tags: [Days]
+ *     summary: Desmarcar todos los ejercicios del día
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Progreso del día reiniciado
+ *       400:
+ *         description: Id inválido
+ *       403:
+ *         description: El día no es de una rutina del usuario
+ *       404:
+ *         description: Día no encontrado
+ */
 router.put('/:id', updateDay);
 router.delete('/:id', deleteDay);
 router.put('/:id/reset', resetDayProgress);

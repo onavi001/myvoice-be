@@ -139,6 +139,60 @@ router.post('/generate', requireAiQuota('aiGenerate'), generateRoutine);
  *         description: La importación con IA no está configurada en el servidor
  */
 router.post('/generate-from-import', requireAiQuota('aiImport'), generateRoutineFromImportHandler);
+/**
+ * @openapi
+ * /api/routines/session-plan:
+ *   post:
+ *     tags: [Routines]
+ *     summary: Calcular cuántos ejercicios caben en una sesión según objetivo, nivel, equipo y duración
+ *     description: Valores ausentes o fuera de rango se reemplazan por los de por defecto o se recortan (altura 120–230 cm, peso 30–250 kg, duración 20–180 min).
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       200:
+ *         description: Plan de sesión calculado
+ * /api/routines/{routineId}/reset:
+ *   put:
+ *     tags: [Routines]
+ *     summary: Desmarcar todos los ejercicios de la rutina
+ *     parameters:
+ *       - in: path
+ *         name: routineId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Progreso de la rutina reiniciado
+ *       400:
+ *         description: Id inválido
+ *       403:
+ *         description: Sin acceso a la rutina
+ *       404:
+ *         description: Rutina no encontrada
+ * /api/routines/{routineId}:
+ *   delete:
+ *     tags: [Routines]
+ *     summary: Eliminar la rutina con sus días y ejercicios
+ *     parameters:
+ *       - in: path
+ *         name: routineId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Rutina eliminada
+ *       400:
+ *         description: Id inválido
+ *       403:
+ *         description: Sin acceso a la rutina
+ *       404:
+ *         description: Rutina no encontrada
+ */
 router.post('/session-plan', getSessionExercisePlan);
 router.get('/:routineId', getRoutine);
 router.put('/:routineId', updateRoutine);

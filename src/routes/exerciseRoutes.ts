@@ -48,6 +48,28 @@ router.use(requireAuth);
  */
 router.post('/generate', requireAiQuota('aiRegenerateExercise'), generateExercises);
 router.put('/:id', updateExercise);
+/**
+ * @openapi
+ * /api/exercises/{id}:
+ *   delete:
+ *     tags: [Exercises]
+ *     summary: Eliminar un ejercicio
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Ejercicio eliminado
+ *       400:
+ *         description: Id inválido
+ *       403:
+ *         description: El ejercicio no es de una rutina del usuario
+ *       404:
+ *         description: Ejercicio no encontrado
+ */
 router.delete('/:id', deleteExercise);
 
 export default router;
