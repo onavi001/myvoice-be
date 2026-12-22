@@ -42,3 +42,5 @@ export const signUpSchema = z.object({
   email: newEmail,
   password: newPassword,
 });
+
+export const googleLoginSchema = z.object({ idToken: z.string().min(1).max(5000) });

@@ -2,11 +2,13 @@ import { Request, Response } from 'express';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 import {
   forgotPasswordSchema,
+  googleLoginSchema,
   loginSchema,
   passwordIssueMessage,
   resetPasswordSchema,
 } from '../validators/authValidators';
 import { issueResetPassword, loginUser, updatePasswordWithResetToken, verifyAuthToken } from '../services/authService';
+import { isGoogleLoginEnabled, loginWithGoogle } from '../services/googleAuthService';
 
 export const login = async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
@@ -57,5 +59,19 @@ export const resetPassword = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Contraseña actualizada correctamente');
   } catch (error) {
     return sendError(res, 500, 'Error en reset-password');
+  }
+};
+
+// POST /api/auth/google - Entrar o registrarse con Google (ID token)
+export const googleLogin = async (req: Request, res: Response) => {
+  if (!isGoogleLoginEnabled()) return sendError(res, 503, 'Entrar con Google no está disponible por ahora');
+  const parsed = googleLoginSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, 'Falta el token de Google');
+  try {
+    const result = await loginWithGoogle(parsed.data.idToken);
+    if (!result.ok) return sendError(res, result.status, result.message);
+    return sendSuccess(res, 200, 'Login exitoso', result.data);
+  } catch (error) {
+    return sendError(res, 500, 'Error al entrar con Google');
   }
 };

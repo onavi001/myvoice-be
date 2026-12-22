@@ -41,6 +41,14 @@ export const TRIAL_PER_IP_PER_DAY = process.env.TRIAL_PER_IP_PER_DAY ? Number(pr
 /** Tope diario de rutinas sin cuenta entre todas las conexiones: acota el gasto de IA. */
 export const TRIAL_GLOBAL_PER_DAY = process.env.TRIAL_GLOBAL_PER_DAY ? Number(process.env.TRIAL_GLOBAL_PER_DAY) : 200;
 
+/**
+ * Client IDs de OAuth de Google (web y Android) separados por comas. Vacío: entrar con Google desactivado.
+ */
+export const GOOGLE_CLIENT_IDS = (process.env.GOOGLE_CLIENT_IDS ?? '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
+
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is required');
 }
