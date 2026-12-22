@@ -28,56 +28,100 @@ export function getGoalScheme(goal: RoutineGoal, level: RoutineLevel, template: 
   };
 }
 
+/** Cuántas veces y en qué día se usó por última vez cada ejercicio de la rutina. */
+export type ExerciseUsage = Map<string, { count: number; lastDay: number }>;
+
+/** Identifica un día por sus ejercicios, sin importar el orden. */
+export const dayKey = (exercises: Array<{ name: string }>) =>
+  exercises
+    .map((exercise) => exercise.name)
+    .sort()
+    .join('|');
+
+export function recordUsage(usage: ExerciseUsage, name: string, dayIndex: number) {
+  usage.set(name, { count: (usage.get(name)?.count ?? 0) + 1, lastDay: dayIndex });
+}
+
+/**
+ * Elige los ejercicios de un día: primero los menos usados en la rutina, luego los usados hace más tiempo y, a
+ * igualdad, empezando en un punto distinto cada día. Así, aunque el pool sea corto, ningún día copia a otro.
+ */
 export function pickExercisesForDay(
   pool: ExerciseTemplate[],
-  usedNames: Set<string>,
-  count: number
+  usage: ExerciseUsage,
+  count: number,
+  dayIndex: number,
+  exclude: ReadonlySet<string> = new Set(),
+  previousDays: ReadonlySet<string> = new Set()
 ): ExerciseTemplate[] {
-  const available = pool.filter((item) => !usedNames.has(item.name));
-  const source = available.length >= count ? available : pool;
-  return source.slice(0, count);
+  const size = pool.length;
+  const statsOf = (name: string) => usage.get(name) ?? { count: 0, lastDay: -1 };
+  const candidates = pool
+    .map((template, index) => ({ template, order: (index - dayIndex + size) % size, stats: statsOf(template.name) }))
+    .filter(({ template }) => !exclude.has(template.name))
+    .sort((a, b) => a.stats.count - b.stats.count || a.stats.lastDay - b.stats.lastDay || a.order - b.order)
+    .map(({ template }) => template);
+  const picked = candidates.slice(0, count);
+  // Si el pool se reparte exacto entre los días, la segunda vuelta copiaría la primera: se cambia el último.
+  for (let next = count; next < candidates.length && previousDays.has(dayKey(picked)); next += 1) {
+    picked[picked.length - 1] = candidates[next];
+  }
+  for (const template of picked) recordUsage(usage, template.name, dayIndex);
+  return picked;
+}
+
+type PoolInput = { goal: RoutineGoal; level: RoutineLevel; equipment: RoutineEquipment; notes: string };
+
+function poolExercise(template: ExerciseTemplate, input: PoolInput, circuitId: string) {
+  const scheme = getGoalScheme(input.goal, input.level, template);
+  const suggestedWeight = input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8;
+  return {
+    name: template.name,
+    muscleGroup: template.muscleGroup,
+    sets: scheme.sets,
+    reps: scheme.reps,
+    repsUnit: template.timed ? ('seconds' as const) : ('count' as const),
+    weightUnit: scheme.weightUnit,
+    weight: input.equipment === 'casa' || template.bodyweight ? 0 : suggestedWeight,
+    rest: scheme.rest,
+    tips: template.tips,
+    notes: '',
+    circuitId,
+  };
 }
 
 export function completeGeneratedDays(
   partialDays: Array<ReturnType<typeof normalizeGeneratedDay>>,
   dayCount: number,
   exercisesPerDay: number,
-  input: { goal: RoutineGoal; level: RoutineLevel; equipment: RoutineEquipment; notes: string }
+  input: PoolInput
 ) {
   const filteredPool = EXERCISE_POOL.filter((item) => item.equipment.includes(input.equipment));
   const trainingPool = filteredPool.length > 0 ? filteredPool : EXERCISE_POOL;
-  const usedNames = new Set<string>();
-  partialDays.forEach((day) => day.exercises.forEach((exercise) => usedNames.add(exercise.name)));
+  const usage: ExerciseUsage = new Map();
+  partialDays.forEach((day, dayIndex) =>
+    day.exercises.forEach((exercise) => recordUsage(usage, exercise.name, dayIndex))
+  );
 
   const completedDays = [...partialDays];
+  const seenDays = new Set<string>();
 
   for (let i = 0; i < completedDays.length; i += 1) {
     const day = completedDays[i];
     if (day.exercises.length < exercisesPerDay) {
       const missing = exercisesPerDay - day.exercises.length;
-      const extraTemplates = pickExercisesForDay(trainingPool, usedNames, missing);
-      const extraExercises = extraTemplates.map((template, index) => {
-        usedNames.add(template.name);
-        const scheme = getGoalScheme(input.goal, input.level, template);
-        return {
-          _id: new mongoose.Types.ObjectId().toString(),
-          name: template.name,
-          muscleGroup: template.muscleGroup,
-          sets: scheme.sets,
-          reps: scheme.reps,
-          repsUnit:
-            input.goal === 'resistencia' && template.name === 'Plancha' ? ('seconds' as const) : ('count' as const),
-          weightUnit: scheme.weightUnit,
-          weight:
-            input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
-          rest: scheme.rest,
-          tips: template.tips,
-          completed: false,
-          videos: [],
-          notes: '',
-          circuitId: day.exercises.length + index >= 2 && input.goal === 'resistencia' ? `C${i + 1}` : '',
-        };
-      });
+      const inDay = new Set(day.exercises.map((exercise) => exercise.name));
+      const extraTemplates = pickExercisesForDay(trainingPool, usage, missing, i, inDay);
+      const extraExercises = extraTemplates.map((template, index) => ({
+        _id: new mongoose.Types.ObjectId().toString(),
+        ...poolExercise(
+          template,
+          input,
+          day.exercises.length + index >= 2 && input.goal === 'resistencia' ? `C${i + 1}` : ''
+        ),
+        completed: false,
+        videos: [],
+      }));
       day.exercises = [...day.exercises, ...extraExercises].slice(0, exercisesPerDay);
       day.musclesWorked = Array.from(new Set(day.exercises.flatMap((exercise) => exercise.muscleGroup)));
     } else if (day.exercises.length > exercisesPerDay) {
@@ -87,25 +131,16 @@ export function completeGeneratedDays(
   }
 
   for (let i = completedDays.length; i < dayCount; i += 1) {
-    const exerciseTemplates = pickExercisesForDay(trainingPool, usedNames, exercisesPerDay);
-    for (const template of exerciseTemplates) usedNames.add(template.name);
-    const exercises = exerciseTemplates.map((template, exerciseIndex) => {
-      const scheme = getGoalScheme(input.goal, input.level, template);
-      return {
-        name: template.name,
-        muscleGroup: template.muscleGroup,
-        sets: scheme.sets,
-        reps: scheme.reps,
-        repsUnit: input.goal === 'resistencia' && template.name === 'Plancha' ? 'seconds' : 'count',
-        weightUnit: scheme.weightUnit,
-        weight:
-          input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
-        rest: scheme.rest,
-        tips: template.tips,
-        notes: '',
-        circuitId: exerciseIndex >= 2 && input.goal === 'resistencia' ? `C${i + 1}` : '',
-      } as GeneratedExercise;
-    });
+    completedDays.slice(0, i).forEach((previous) => seenDays.add(dayKey(previous.exercises)));
+    const exerciseTemplates = pickExercisesForDay(trainingPool, usage, exercisesPerDay, i, new Set(), seenDays);
+    const exercises = exerciseTemplates.map(
+      (template, exerciseIndex) =>
+        poolExercise(
+          template,
+          input,
+          exerciseIndex >= 2 && input.goal === 'resistencia' ? `C${i + 1}` : ''
+        ) as GeneratedExercise
+    );
     completedDays.push(
       normalizeGeneratedDay(
         {

@@ -101,6 +101,10 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+/** Isométricos que se cuentan en segundos aunque la IA los mande en repeticiones. */
+const TIMED_EXERCISE = /(?<![\p{L}])(plancha|isom[eé]tric[oa]s?|wall sit|hollow hold)(?![\p{L}])/iu;
+const isTimedExerciseName = (name: string) => TIMED_EXERCISE.test(name);
+
 /** Campos de un ejercicio generado por la IA, listos para guardarse. Un texto suelto se toma como el nombre. */
 export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
   const exercise = typeof raw === 'string' ? { name: raw } : asRecord(raw);
@@ -110,7 +114,10 @@ export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
     muscleGroup: toTextList(exercise.muscleGroup).map(fixRoutineAccents),
     sets: toCount(exercise.sets, 3, MAX_SETS),
     reps: toCount(exercise.reps, 10, MAX_REPS),
-    repsUnit: exercise.repsUnit === 'seconds' ? ('seconds' as const) : ('count' as const),
+    repsUnit:
+      exercise.repsUnit === 'seconds' || isTimedExerciseName(toLimitedText(exercise.name, LIMITS.name))
+        ? ('seconds' as const)
+        : ('count' as const),
     weightUnit: exercise.weightUnit === 'lb' ? ('lb' as const) : ('kg' as const),
     weight: Number.isFinite(weight) && weight >= 0 && weight <= LIMITS.weight ? weight : 0,
     rest: toLimitedText(exercise.rest, LIMITS.short) || '60',
