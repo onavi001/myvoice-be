@@ -10,11 +10,11 @@ function parseVersionCode(value: string | undefined, fallback: number): number {
 export const APP_ANDROID_MIN_VERSION = process.env.APP_ANDROID_MIN_VERSION?.trim() || '1.1.13';
 
 /** Última versión publicada en Play Store (semver). Por debajo → aviso de actualización. */
-export const APP_ANDROID_LATEST_VERSION = process.env.APP_ANDROID_LATEST_VERSION?.trim() || '1.1.27';
+export const APP_ANDROID_LATEST_VERSION = process.env.APP_ANDROID_LATEST_VERSION?.trim() || '1.1.28';
 
 export const APP_ANDROID_MIN_VERSION_CODE = parseVersionCode(process.env.APP_ANDROID_MIN_VERSION_CODE, 20);
 
-export const APP_ANDROID_LATEST_VERSION_CODE = parseVersionCode(process.env.APP_ANDROID_LATEST_VERSION_CODE, 34);
+export const APP_ANDROID_LATEST_VERSION_CODE = parseVersionCode(process.env.APP_ANDROID_LATEST_VERSION_CODE, 35);
 
 export const APP_ANDROID_STORE_URL = process.env.APP_ANDROID_STORE_URL?.trim() || DEFAULT_STORE_URL;
 
