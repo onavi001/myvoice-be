@@ -13,6 +13,7 @@ import {
 } from '../controllers/routineController';
 import { requireAuth } from '../middleware/auth';
 import { requireAiQuota } from '../middleware/aiQuota';
+import { createShareLink, deleteShareLink } from '../controllers/shareController';
 
 const router = Router();
 router.use(requireAuth);
@@ -194,6 +195,35 @@ router.post('/generate-from-import', requireAiQuota('aiImport'), generateRoutine
  *         description: Rutina no encontrada
  */
 router.post('/session-plan', getSessionExercisePlan);
+/**
+ * @openapi
+ * /api/routines/{routineId}/share:
+ *   post:
+ *     tags: [Routines]
+ *     summary: Crear (o devolver) el enlace para compartir la rutina
+ *     description: Solo el dueño. El código es estable hasta dejar de compartir.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "{ shareCode }"
+ *       403:
+ *         description: La rutina no es tuya
+ *       404:
+ *         description: Rutina no encontrada
+ *   delete:
+ *     tags: [Routines]
+ *     summary: Dejar de compartir (el enlace deja de funcionar)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Ya no se comparte
+ *       403:
+ *         description: La rutina no es tuya
+ */
+router.post('/:routineId/share', createShareLink);
+router.delete('/:routineId/share', deleteShareLink);
 router.get('/:routineId', getRoutine);
 router.put('/:routineId', updateRoutine);
 router.put('/:routineId/reset', resetRoutineProgress);

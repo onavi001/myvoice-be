@@ -31,6 +31,7 @@ import { createCorsOptions } from './utils/corsOptions';
 import { applySecurityHeaders } from './middleware/securityHeaders';
 import cspReportRoutes from './routes/cspReportRoutes';
 import trialRoutes from './routes/trialRoutes';
+import sharedRoutineRoutes from './routes/sharedRoutineRoutes';
 
 const app = express();
 // Vercel pone delante un proxy que reescribe X-Forwarded-For con la IP pública del cliente. Confiando en ese único
@@ -234,6 +235,7 @@ app.use('/api/chatBot', chatBotRoutes);
 app.use('/api/app', appRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/trial', trialRoutes);
+app.use('/api/shared-routines', sharedRoutineRoutes);
 app.use('/api', apiNotFound);
 
 app.use(errorHandler);
