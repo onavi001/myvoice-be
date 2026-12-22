@@ -24,6 +24,8 @@ let baseUrl: string;
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
+  // El límite depende del índice único (key, day): sin esperar a que exista, una carga lenta podía duplicar el contador.
+  await TrialUsage.init();
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json());
