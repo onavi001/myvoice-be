@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, verifyToken, forgotPassword, resetPassword } from '../controllers/authController';
+import { login, verifyToken, forgotPassword, resetPassword, googleLogin } from '../controllers/authController';
 
 const router = Router();
 /**
@@ -111,6 +111,36 @@ const router = Router();
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
+/**
+ * @openapi
+ * /api/auth/google:
+ *   post:
+ *     tags: [Auth]
+ *     summary: Entrar o registrarse con Google
+ *     description: >
+ *       Recibe el ID token de Google (web o Android), verifica firma y destinatario contra GOOGLE_CLIENT_IDS y
+ *       devuelve la sesión. Si no hay cuenta con ese correo verificado, la crea (created = true).
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [idToken]
+ *             properties:
+ *               idToken:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: token, user y created
+ *       400:
+ *         description: Falta el token
+ *       401:
+ *         description: Token inválido o correo no verificado
+ *       503:
+ *         description: GOOGLE_CLIENT_IDS no configurado
+ */
+router.post('/google', googleLogin);
 router.post('/login', login);
 router.get('/verify', verifyToken);
 router.post('/forgot-password', forgotPassword);
