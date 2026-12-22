@@ -10,6 +10,7 @@ import {
   rejectCoachRequestService,
   updateUserService,
 } from '../services/adminService';
+import { getGrowthFunnel, GROWTH_MAX_WEEKS } from '../services/growthService';
 
 // GET /api/admin/users - Listar usuarios (solo admin)
 export const listUsers = async (req: Request, res: Response) => {
@@ -107,5 +108,20 @@ export const rejectCoachRequest = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Solicitud rechazada correctamente', result.data);
   } catch (error) {
     return sendError(res, 500, 'Error al rechazar solicitud');
+  }
+};
+
+// GET /api/admin/growth?weeks=8 - Embudo de usuarios nuevos por semana (solo admin)
+export const getGrowth = async (req: Request, res: Response) => {
+  const raw = req.query.weeks;
+  const weeks = raw === undefined ? 8 : Number(raw);
+  if (!Number.isInteger(weeks) || weeks < 1 || weeks > GROWTH_MAX_WEEKS) {
+    return sendError(res, 400, `weeks debe ser un entero entre 1 y ${GROWTH_MAX_WEEKS}`);
+  }
+  try {
+    const data = await getGrowthFunnel(weeks);
+    return sendSuccess(res, 200, 'Embudo obtenido correctamente', data);
+  } catch (error) {
+    return sendError(res, 500, 'Error al obtener el embudo');
   }
 };

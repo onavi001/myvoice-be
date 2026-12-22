@@ -7,6 +7,7 @@ import {
   createCoachRequest,
   approveCoachRequest,
   rejectCoachRequest,
+  getGrowth,
 } from '../controllers/adminController';
 import { requireAuth, requireRole } from '../middleware/auth';
 
@@ -129,6 +130,28 @@ const router = Router();
  *         description: Quitaría el rol al último administrador
  */
 
+/**
+ * @openapi
+ * /api/admin/growth:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Embudo de usuarios nuevos por semana de registro (solo admin)
+ *     description: Registro, rutina creada, primer entrenamiento y vuelta en la 2.ª semana. Solo conteos.
+ *     parameters:
+ *       - in: query
+ *         name: weeks
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 26
+ *           default: 8
+ *     responses:
+ *       200:
+ *         description: Cohortes semanales, totales y personas activas en los últimos 7 días
+ *       400:
+ *         description: weeks inválido
+ */
+
 /** Usuario autenticado: ver y enviar solicitud para ser coach */
 router.get('/user', requireAuth, getUserCoachRequest);
 router.post('/coach-requests', requireAuth, createCoachRequest);
@@ -140,5 +163,6 @@ router.put('/users/:id', updateUser);
 router.get('/coach-requests', listCoachRequests);
 router.post('/coach-requests/:requestId/approve', approveCoachRequest);
 router.post('/coach-requests/:requestId/reject', rejectCoachRequest);
+router.get('/growth', getGrowth);
 
 export default router;
