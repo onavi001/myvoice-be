@@ -82,7 +82,7 @@ const formatRoutineContext = async (routineId: string, userId: string, timezoneO
       }>;
     };
 
-    const dayName = safeDay.dayName || `Dia ${dayIndex + 1}`;
+    const dayName = safeDay.dayName || `Día ${dayIndex + 1}`;
     const musclesWorked = (safeDay.musclesWorked || []).join(', ') || 'No especificado';
     const exercises = (safeDay.exercises || []).slice(0, 6);
     const exerciseSummary =
@@ -131,13 +131,13 @@ const formatRoutineContext = async (routineId: string, userId: string, timezoneO
   if (todayCounts.size > 0) {
     const mostActiveDay = Array.from(todayCounts.values()).sort((a, b) => b.count - a.count)[0];
     currentDayName = mostActiveDay.dayName;
-    currentDayContext = `Dia actual detectado por progreso de hoy: ${currentDayName}.`;
+    currentDayContext = `Día actual detectado por progreso de hoy: ${currentDayName}.`;
   } else if (days.length > 0) {
     const mappedIndex = (weekday + 6) % 7; // lunes = 0
     const dayPosition = mappedIndex % days.length;
     const fallbackDay = days[dayPosition] as { dayName?: string };
-    currentDayName = fallbackDay.dayName || `Dia ${dayPosition + 1}`;
-    currentDayContext = `Dia actual sugerido por calendario: ${currentDayName}.`;
+    currentDayName = fallbackDay.dayName || `Día ${dayPosition + 1}`;
+    currentDayContext = `Día actual sugerido por calendario: ${currentDayName}.`;
   } else {
     currentDayContext = 'No fue posible determinar el dia actual porque la rutina no tiene dias.';
   }

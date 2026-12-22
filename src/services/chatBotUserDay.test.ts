@@ -112,7 +112,7 @@ describe('generateChatBotReply · día actual', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-16T01:30:00Z'));
 
-    expect(await ask(routine.id, MEXICO)).toContain('Dia actual detectado por progreso de hoy: Empuje.');
+    expect(await ask(routine.id, MEXICO)).toContain('Día actual detectado por progreso de hoy: Empuje.');
   });
 
   it('sin progreso de hoy sugiere el día de la semana del usuario', async () => {
@@ -121,8 +121,8 @@ describe('generateChatBotReply · día actual', () => {
     // Lunes 14 a las 20:00 en México (martes 15 en UTC): lunes = primer día de la rutina.
     vi.setSystemTime(new Date('2026-12-15T02:00:00Z'));
 
-    expect(await ask(routine.id, MEXICO)).toContain('Dia actual sugerido por calendario: Pierna.');
+    expect(await ask(routine.id, MEXICO)).toContain('Día actual sugerido por calendario: Pierna.');
     // Para alguien en Madrid ya es martes: segundo día.
-    expect(await ask(routine.id, MADRID)).toContain('Dia actual sugerido por calendario: Empuje.');
+    expect(await ask(routine.id, MADRID)).toContain('Día actual sugerido por calendario: Empuje.');
   });
 });

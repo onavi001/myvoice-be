@@ -23,7 +23,8 @@ export function buildRoutineGenerationPrompt(input: {
   const exercisesPerDay = sessionPlan.exercisesPerDay;
 
   return `
-Genera una rutina de entrenamiento personalizada en ESPANOL y devuelve SOLO JSON valido (sin markdown ni texto adicional).
+Genera una rutina de entrenamiento personalizada en ESPAÑOL y devuelve SOLO JSON válido (sin markdown ni texto adicional).
+Escribe todos los textos con tildes y eñes correctas (por ejemplo: "Día 1", "Glúteos", "Tríceps", "Bíceps", "Sesión").
 La rutina debe ser util para mantenerse varias semanas, no solo para una sesion aislada.
 
 DATOS DEL USUARIO (debes respetarlos estrictamente):

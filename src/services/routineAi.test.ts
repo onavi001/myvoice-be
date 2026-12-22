@@ -34,7 +34,7 @@ describe('normalizeGeneratedDay', () => {
       day([{ name: '  ', sets: -1, reps: Number.NaN, repsUnit: 'x' as 'count', weightUnit: 'lb' }], { dayName: '' }),
       2
     );
-    expect(normalized.dayName).toBe('Dia 3');
+    expect(normalized.dayName).toBe('Día 3');
     expect(normalized.exercises[0]).toMatchObject({
       name: 'Ejercicio 1',
       sets: 3,
@@ -209,5 +209,65 @@ describe('generateRoutineDraft', () => {
     expect(draft.days).toHaveLength(2);
     expect(draft.days[0].dayName).toBe('Empuje IA');
     expect(draft.days[0].exercises[0].name).toBe('Press banca');
+  });
+});
+
+describe('tildes en español', () => {
+  const unaccented = /\b(Dia|Gluteos?|Triceps|Biceps|Cuadriceps|Sesion|Activacion|Escapulas|retraidas)\b/;
+  const texts = (days: Array<ReturnType<typeof normalizeGeneratedDay>>) =>
+    days.flatMap((d) => [
+      d.dayName,
+      d.explanation,
+      ...d.warmupOptions,
+      ...d.musclesWorked,
+      ...d.exercises.flatMap((e) => [e.name, ...e.muscleGroup, ...e.tips]),
+    ]);
+
+  it('la rutina del pool local lleva tildes en días, músculos, ejercicios y textos', async () => {
+    vi.mocked(requestGroqJson).mockResolvedValue(null);
+    for (const equipment of ['gym', 'casa', 'pesas'] as const) {
+      const draft = await generateRoutineDraft({
+        userId: 'u1',
+        name: 'Mi rutina',
+        goal: 'hipertrofia',
+        level: 'principiante',
+        days: 5,
+        equipment,
+        notes: '',
+      });
+      const all = texts(draft.days);
+      expect(all.filter((t) => unaccented.test(t))).toEqual([]);
+      expect(draft.days[0].dayName).toBe('Día 1');
+    }
+  });
+
+  it('corrige las tildes que la IA omite en días, músculos y nombres de ejercicio', () => {
+    const normalized = normalizeGeneratedDay(
+      day(
+        [
+          {
+            name: 'Curl biceps',
+            muscleGroup: ['Biceps', 'triceps', 'Gluteos', 'Cuadriceps', 'Espalda'],
+            sets: 3,
+            reps: 10,
+          },
+        ],
+        { dayName: 'Dia 2 - Torso', musclesWorked: ['Biceps femoral', 'Gluteo medio'] }
+      ),
+      1
+    );
+    expect(normalized.dayName).toBe('Día 2 - Torso');
+    expect(normalized.musclesWorked).toEqual(['Bíceps femoral', 'Glúteo medio']);
+    expect(normalized.exercises[0].name).toBe('Curl bíceps');
+    expect(normalized.exercises[0].muscleGroup).toEqual(['Bíceps', 'tríceps', 'Glúteos', 'Cuádriceps', 'Espalda']);
+  });
+
+  it('no toca palabras que solo contienen esas letras', () => {
+    const normalized = normalizeGeneratedDay(
+      day([{ name: 'Diagonal con banda', sets: 3, reps: 10 }], { dayName: 'Diario' }),
+      0
+    );
+    expect(normalized.dayName).toBe('Diario');
+    expect(normalized.exercises[0].name).toBe('Diagonal con banda');
   });
 });

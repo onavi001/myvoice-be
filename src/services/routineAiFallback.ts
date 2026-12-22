@@ -109,11 +109,11 @@ export function completeGeneratedDays(
     completedDays.push(
       normalizeGeneratedDay(
         {
-          dayName: `Dia ${i + 1}`,
+          dayName: `Día ${i + 1}`,
           musclesWorked: Array.from(new Set(exercises.flatMap((item) => item.muscleGroup))),
-          warmupOptions: ['Movilidad articular', 'Activacion de core'],
+          warmupOptions: ['Movilidad articular', 'Activación de core'],
           explanation:
-            `Sesion enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
+            `Sesión enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
           exercises,
         },
         i
