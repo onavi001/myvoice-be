@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAlternativesJson } from './exerciseService';
+import { buildFallbackAlternatives, parseAlternativesJson } from './exerciseService';
 import { updateExerciseSchema } from '../validators/routineValidators';
 
 describe('parseAlternativesJson', () => {
@@ -21,5 +21,15 @@ describe('parseAlternativesJson', () => {
     }
     expect(alternatives[0]).toMatchObject({ sets: 3, reps: 15, weight: 0, rest: '45', tips: ['Baja lento', '2'] });
     expect(alternatives[1]).toMatchObject({ sets: 4, reps: 10, weight: 0, tips: [], muscleGroup: [] });
+  });
+});
+
+describe('buildFallbackAlternatives', () => {
+  it('encuentra alternativas del músculo con o sin tilde (rutinas guardadas antes de las tildes)', () => {
+    const base = { name: 'Hip thrust', sets: 3, reps: 10 };
+    const old = buildFallbackAlternatives({ ...base, name: 'Otro', muscleGroup: ['Gluteos'] }, []);
+    const current = buildFallbackAlternatives({ ...base, name: 'Otro', muscleGroup: ['Glúteos'] }, []);
+    expect(old.map((a) => a.name)).toContain('Hip thrust');
+    expect(current.map((a) => a.name)).toEqual(old.map((a) => a.name));
   });
 });

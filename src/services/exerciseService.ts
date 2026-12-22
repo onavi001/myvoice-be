@@ -5,6 +5,7 @@ import { buildRoutineAccessQuery } from './routineService';
 import { requestGroqJson } from './groqService';
 import { normalizeAiExerciseFields } from './routineAiParsing';
 import type { GenerateExercisesInput } from '../validators/exerciseValidators';
+import { accentInsensitiveKey } from '../utils/spanishAccents';
 
 type ServiceError = { ok: false; status: number; message: string };
 type ServiceOk<T> = { ok: true; data: T };
@@ -28,10 +29,15 @@ const FALLBACK_BY_MUSCLE: Record<string, string[]> = {
   Espalda: ['Jalón al pecho', 'Remo en polea', 'Dominadas asistidas', 'Peso muerto convencional'],
   Hombros: ['Elevaciones laterales', 'Pájaros', 'Press Arnold', 'Face pull'],
   Core: ['Dead bug', 'Crunch bicicleta', 'Plancha lateral', 'Rollout con rueda'],
-  Biceps: ['Curl martillo', 'Curl en polea', 'Curl concentrado'],
-  Triceps: ['Extensiones en polea', 'Fondos en paralelas', 'Press francés'],
-  Gluteos: ['Hip thrust', 'Patada de glúteo', 'Puente monoculo'],
+  Bíceps: ['Curl martillo', 'Curl en polea', 'Curl concentrado'],
+  Tríceps: ['Extensiones en polea', 'Fondos en paralelas', 'Press francés'],
+  Glúteos: ['Hip thrust', 'Patada de glúteo', 'Puente monoculo'],
 };
+
+// Las rutinas guardadas antes de las tildes dicen "Gluteos": se buscan sin distinguir tildes.
+const FALLBACK_BY_MUSCLE_KEY = new Map(
+  Object.entries(FALLBACK_BY_MUSCLE).map(([muscle, names]) => [accentInsensitiveKey(muscle), names])
+);
 
 async function userOwnsExercise(userId: string, exerciseId: string) {
   const day = await Day.findOne({ exercises: exerciseId }).select('_id').lean();
@@ -88,7 +94,7 @@ function normalizeAlternative(raw: unknown): ExerciseAlternative {
   return { name, sets, reps, repsUnit, weightUnit, weight, rest, tips, muscleGroup };
 }
 
-function buildFallbackAlternatives(
+export function buildFallbackAlternatives(
   current: {
     name: string;
     muscleGroup?: string[];
@@ -109,7 +115,7 @@ function buildFallbackAlternatives(
   const candidates: string[] = [];
 
   muscles.forEach((muscle) => {
-    const list = FALLBACK_BY_MUSCLE[muscle] ?? FALLBACK_BY_MUSCLE.Piernas;
+    const list = FALLBACK_BY_MUSCLE_KEY.get(accentInsensitiveKey(muscle)) ?? FALLBACK_BY_MUSCLE.Piernas;
     list.forEach((name) => {
       if (!exclude.has(name.toLowerCase())) candidates.push(name);
     });

@@ -1,6 +1,7 @@
 // Convierte la respuesta JSON de la IA en días y ejercicios válidos, con valores por defecto seguros.
 import mongoose from 'mongoose';
 import { LIMITS } from '../validators/limits';
+import { fixRoutineAccents } from '../utils/spanishAccents';
 
 export type GeneratedExercise = {
   name: string;
@@ -105,8 +106,8 @@ export function normalizeAiExerciseFields(raw: unknown, fallbackName: string) {
   const exercise = typeof raw === 'string' ? { name: raw } : asRecord(raw);
   const weight = toNumber(exercise.weight);
   return {
-    name: toLimitedText(exercise.name, LIMITS.name) || fallbackName,
-    muscleGroup: toTextList(exercise.muscleGroup),
+    name: fixRoutineAccents(toLimitedText(exercise.name, LIMITS.name)) || fallbackName,
+    muscleGroup: toTextList(exercise.muscleGroup).map(fixRoutineAccents),
     sets: toCount(exercise.sets, 3, MAX_SETS),
     reps: toCount(exercise.reps, 10, MAX_REPS),
     repsUnit: exercise.repsUnit === 'seconds' ? ('seconds' as const) : ('count' as const),
@@ -126,10 +127,10 @@ export function normalizeGeneratedDay(rawDay: GeneratedDay, dayIndex: number) {
     : [];
   return {
     _id: new mongoose.Types.ObjectId().toString(),
-    dayName: toLimitedText(day.dayName, LIMITS.name) || `Dia ${dayIndex + 1}`,
+    dayName: fixRoutineAccents(toLimitedText(day.dayName, LIMITS.name)) || `Día ${dayIndex + 1}`,
     explanation: toLimitedText(day.explanation, LIMITS.long),
     warmupOptions: toTextList(day.warmupOptions),
-    musclesWorked: toTextList(day.musclesWorked),
+    musclesWorked: toTextList(day.musclesWorked).map(fixRoutineAccents),
     exercises: exercises.map((exercise, exerciseIndex) => ({
       _id: new mongoose.Types.ObjectId().toString(),
       ...normalizeAiExerciseFields(exercise, `Ejercicio ${exerciseIndex + 1}`),

@@ -29,7 +29,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
   },
   {
     name: 'Peso muerto rumano',
-    muscleGroup: ['Piernas', 'Gluteos'],
+    muscleGroup: ['Piernas', 'Glúteos'],
     equipment: ['gym', 'pesas'],
     strengthSets: 5,
     strengthReps: 5,
@@ -41,7 +41,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
   },
   {
     name: 'Press banca',
-    muscleGroup: ['Pecho', 'Triceps'],
+    muscleGroup: ['Pecho', 'Tríceps'],
     equipment: ['gym', 'pesas'],
     strengthSets: 5,
     strengthReps: 5,
@@ -49,11 +49,11 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
     hypertrophyReps: 8,
     enduranceSets: 3,
     enduranceReps: 12,
-    tips: ['Escapulas retraidas'],
+    tips: ['Escápulas retraídas'],
   },
   {
     name: 'Flexiones',
-    muscleGroup: ['Pecho', 'Triceps'],
+    muscleGroup: ['Pecho', 'Tríceps'],
     equipment: ['casa'],
     strengthSets: 4,
     strengthReps: 8,
@@ -65,7 +65,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
   },
   {
     name: 'Remo con mancuerna',
-    muscleGroup: ['Espalda', 'Biceps'],
+    muscleGroup: ['Espalda', 'Bíceps'],
     equipment: ['gym', 'pesas'],
     strengthSets: 5,
     strengthReps: 6,
@@ -77,7 +77,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
   },
   {
     name: 'Remo invertido',
-    muscleGroup: ['Espalda', 'Biceps'],
+    muscleGroup: ['Espalda', 'Bíceps'],
     equipment: ['casa'],
     strengthSets: 4,
     strengthReps: 8,
@@ -85,7 +85,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
     hypertrophyReps: 12,
     enduranceSets: 3,
     enduranceReps: 15,
-    tips: ['Apretar escapulas al final'],
+    tips: ['Apretar escápulas al final'],
   },
   {
     name: 'Press militar',
@@ -113,7 +113,7 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
   },
   {
     name: 'Zancadas',
-    muscleGroup: ['Piernas', 'Gluteos'],
+    muscleGroup: ['Piernas', 'Glúteos'],
     equipment: ['gym', 'casa', 'pesas'],
     strengthSets: 4,
     strengthReps: 8,
@@ -124,8 +124,8 @@ export const EXERCISE_POOL: ExerciseTemplate[] = [
     tips: ['Rodilla alineada al pie'],
   },
   {
-    name: 'Curl biceps',
-    muscleGroup: ['Biceps'],
+    name: 'Curl bíceps',
+    muscleGroup: ['Bíceps'],
     equipment: ['gym', 'pesas'],
     strengthSets: 4,
     strengthReps: 6,
