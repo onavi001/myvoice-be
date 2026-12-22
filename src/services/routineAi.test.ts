@@ -271,3 +271,65 @@ describe('tildes en español', () => {
     expect(normalized.exercises[0].name).toBe('Diagonal con banda');
   });
 });
+
+describe('variedad del pool local y ejercicios por tiempo', () => {
+  const draftFor = async (
+    equipment: 'gym' | 'casa' | 'pesas',
+    goal: 'hipertrofia' | 'fuerza' | 'resistencia',
+    days: number
+  ) => {
+    vi.mocked(requestGroqJson).mockResolvedValue(null);
+    return generateRoutineDraft({
+      userId: 'u1',
+      name: 'Mi rutina',
+      goal,
+      level: 'principiante',
+      days,
+      equipment,
+      notes: '',
+    });
+  };
+  const namesOf = (d: { exercises: Array<{ name: string }> }) => d.exercises.map((e) => e.name);
+
+  it('ningún día repite exactamente otro y días seguidos no comparten ejercicios', async () => {
+    for (const [equipment, goal] of (['gym', 'casa', 'pesas'] as const).flatMap((eq) =>
+      (['hipertrofia', 'fuerza', 'resistencia'] as const).map((g) => [eq, g] as const)
+    )) {
+      const draft = await draftFor(equipment, goal, 6);
+      const days = draft.days.map((d) => namesOf(d).slice().sort().join('|'));
+      expect(new Set(days).size, `${equipment} ${goal}`).toBe(days.length);
+      for (let i = 1; i < draft.days.length; i += 1) {
+        const prev = new Set(namesOf(draft.days[i - 1]));
+        expect(
+          namesOf(draft.days[i]).filter((n) => prev.has(n)),
+          `${equipment} ${goal} día ${i + 1}`
+        ).toEqual([]);
+      }
+      for (const d of draft.days) expect(new Set(namesOf(d)).size).toBe(d.exercises.length);
+    }
+  });
+
+  it('la plancha va en segundos con cualquier objetivo y sin peso', async () => {
+    for (const goal of ['hipertrofia', 'fuerza', 'resistencia'] as const) {
+      for (const equipment of ['gym', 'casa'] as const) {
+        const draft = await draftFor(equipment, goal, 7);
+        const planks = draft.days.flatMap((d) => d.exercises).filter((e) => /plancha/i.test(e.name));
+        expect(planks.length, `${goal} ${equipment}`).toBeGreaterThan(0);
+        for (const plank of planks)
+          expect(plank, `${goal} ${equipment}`).toMatchObject({ repsUnit: 'seconds', weight: 0 });
+      }
+    }
+  });
+
+  it('si la IA pone la plancha en repeticiones, se pasa a segundos', () => {
+    const normalized = normalizeGeneratedDay(
+      day([
+        { name: 'Plancha lateral', sets: 3, reps: 30, repsUnit: 'count' },
+        { name: 'Sentadilla isométrica', sets: 3, reps: 45, repsUnit: 'count' },
+        { name: 'Press banca', sets: 3, reps: 10, repsUnit: 'count' },
+      ]),
+      0
+    );
+    expect(normalized.exercises.map((e) => e.repsUnit)).toEqual(['seconds', 'seconds', 'count']);
+  });
+});

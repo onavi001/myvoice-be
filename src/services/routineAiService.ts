@@ -9,14 +9,13 @@ import {
   type RoutineGoal,
   type RoutineLevel,
 } from './routineExercisePlan';
-import { EXERCISE_POOL } from './routineExercisePool';
 import {
   type GeneratedExercise,
   parseGroqJSONContent,
   daysFromGroqContent,
   normalizeGeneratedDay,
 } from './routineAiParsing';
-import { getGoalScheme, pickExercisesForDay, completeGeneratedDays } from './routineAiFallback';
+import { completeGeneratedDays } from './routineAiFallback';
 import { buildRoutineGenerationPrompt, buildRoutineImportPrompt } from './routineAiPrompts';
 import { LIMITS } from '../validators/limits';
 
@@ -82,44 +81,12 @@ export async function generateRoutineDraft(input: {
   }
 
   if (generatedDays.length === 0) {
-    const filteredPool = EXERCISE_POOL.filter((item) => item.equipment.includes(input.equipment));
-    const trainingPool = filteredPool.length > 0 ? filteredPool : EXERCISE_POOL;
-    const usedNames = new Set<string>();
-    for (let i = 0; i < dayCount; i += 1) {
-      const exerciseTemplates = pickExercisesForDay(trainingPool, usedNames, perDay);
-      for (const template of exerciseTemplates) usedNames.add(template.name);
-      const exercises = exerciseTemplates.map((template, exerciseIndex) => {
-        const scheme = getGoalScheme(input.goal, input.level, template);
-        return {
-          name: template.name,
-          muscleGroup: template.muscleGroup,
-          sets: scheme.sets,
-          reps: scheme.reps,
-          repsUnit: input.goal === 'resistencia' && template.name === 'Plancha' ? 'seconds' : 'count',
-          weightUnit: scheme.weightUnit,
-          weight:
-            input.equipment === 'casa' ? 0 : input.level === 'avanzado' ? 25 : input.level === 'intermedio' ? 15 : 8,
-          rest: scheme.rest,
-          tips: template.tips,
-          notes: '',
-          circuitId: exerciseIndex >= 2 && input.goal === 'resistencia' ? `C${i + 1}` : '',
-        } as GeneratedExercise;
-      });
-      const musclesWorked = Array.from(new Set(exercises.flatMap((item) => item.muscleGroup)));
-      generatedDays.push(
-        normalizeGeneratedDay(
-          {
-            dayName: `Día ${i + 1}`,
-            musclesWorked,
-            warmupOptions: ['Movilidad articular', 'Activación de core'],
-            explanation:
-              `Sesión enfocada en ${input.goal} para nivel ${input.level}. ${input.notes ? `Nota: ${input.notes}` : ''}`.trim(),
-            exercises,
-          },
-          i
-        )
-      );
-    }
+    generatedDays = completeGeneratedDays([], dayCount, perDay, {
+      goal: input.goal,
+      level: input.level,
+      equipment: input.equipment,
+      notes: input.notes,
+    });
   }
 
   return {
