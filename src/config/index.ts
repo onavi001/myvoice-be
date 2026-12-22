@@ -36,6 +36,11 @@ export const AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX ? Number(proc
 /** Registros por IP y hora (cuentas nuevas, válidas o no). */
 export const SIGNUP_RATE_LIMIT_MAX = process.env.SIGNUP_RATE_LIMIT_MAX ? Number(process.env.SIGNUP_RATE_LIMIT_MAX) : 20;
 
+/** Rutinas con IA sin cuenta ("probar antes de registrarse") por conexión y día UTC. */
+export const TRIAL_PER_IP_PER_DAY = process.env.TRIAL_PER_IP_PER_DAY ? Number(process.env.TRIAL_PER_IP_PER_DAY) : 3;
+/** Tope diario de rutinas sin cuenta entre todas las conexiones: acota el gasto de IA. */
+export const TRIAL_GLOBAL_PER_DAY = process.env.TRIAL_GLOBAL_PER_DAY ? Number(process.env.TRIAL_GLOBAL_PER_DAY) : 200;
+
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is required');
 }
