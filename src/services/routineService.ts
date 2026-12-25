@@ -4,6 +4,7 @@ import Day from '../models/Day';
 import Exercise from '../models/Exercise';
 import User from '../models/Users';
 import { runWithOptionalTransaction } from './transactionService';
+import { restoreExpiredAdjustments } from './sessionAdjustService';
 
 type ExerciseInput = {
   _id?: string;
@@ -272,6 +273,7 @@ export async function updateRoutineWithRelations(input: { routineId: string; nam
 }
 
 async function populateRoutineById(routineId: string) {
+  await restoreExpiredAdjustments();
   return Routine.findById(routineId).populate({
     path: 'days',
     populate: { path: 'exercises', populate: { path: 'videos' } },
@@ -279,6 +281,8 @@ async function populateRoutineById(routineId: string) {
 }
 
 export async function listRoutinesForUser(userId: string) {
+  // Los ajustes de "solo por hoy" vencidos se deshacen antes de devolver las rutinas.
+  await restoreExpiredAdjustments();
   const coachId = new mongoose.Types.ObjectId(userId);
   const user = await User.findById(coachId).lean();
   const baseFilter = { name: { $ne: null } };
