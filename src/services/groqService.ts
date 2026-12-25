@@ -20,12 +20,33 @@ type GroqVisionMessage = {
   content: string | GroqVisionContentPart[];
 };
 
-/** Modelos con vision (el preview 3.2 fue dado de baja en Groq). */
-const GROQ_VISION_MODELS = [
-  'meta-llama/llama-4-scout-17b-16e-instruct',
-  'meta-llama/llama-4-maverick-17b-128e-instruct',
-] as const;
-const GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile';
+/** Lista de modelos de una variable de entorno ("a, b"), o la de por defecto. */
+function modelList(envValue: string | undefined, fallback: string[]): string[] {
+  const fromEnv = (envValue ?? '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return fromEnv.length ? fromEnv : fallback;
+}
+
+/**
+ * Modelos en orden de preferencia. Groq retira modelos sin aviso (en diciembre de 2026 ya no estaban
+ * llama-3.3-70b-versatile ni los llama-4 de visión y toda la IA caía a los respaldos): si uno falla se prueba el
+ * siguiente, y las listas se cambian con GROQ_TEXT_MODELS y GROQ_VISION_MODELS sin desplegar código.
+ */
+export const GROQ_TEXT_MODELS = modelList(process.env.GROQ_TEXT_MODELS, [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b',
+]);
+/** Solo modelos que aceptan imágenes (gpt-oss es solo texto). */
+export const GROQ_VISION_MODELS = modelList(process.env.GROQ_VISION_MODELS, ['qwen/qwen3.8-27b']);
+
+/**
+ * Tope de respuesta por modelo. En el plan gratis de Groq qwen solo admite 1000 tokens de salida por minuto y
+ * rechaza de entrada (429) las peticiones que podrían pasarse si no se indica max_tokens.
+ */
+const MODEL_MAX_OUTPUT_TOKENS: Record<string, number> = { 'qwen/qwen3.8-27b': 1000 };
 
 /** Por debajo de esto no vale la pena empezar otra llamada: no alcanzaría a responder. */
 const MIN_CALL_MS = 1000;
@@ -59,10 +80,12 @@ async function requestGroqCompletion(
 ): Promise<string | null> {
   if (!GROQ_API_KEY) return null;
 
+  const maxTokens = MODEL_MAX_OUTPUT_TOKENS[model];
   const payload = {
     model,
     temperature,
     messages,
+    ...(maxTokens ? { max_tokens: maxTokens } : {}),
   };
 
   // Retry simple para mejorar resiliencia ante fallos transitorios.
@@ -85,7 +108,9 @@ async function requestGroqCompletion(
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
       console.error(`[Groq] ${model} status ${response.status}:`, errBody.slice(0, 500));
-      if (attempt === 1) {
+      // 404: el modelo ya no existe; 429: se acabó su cupo (cada modelo tiene el suyo). Reintentar el mismo no
+      // sirve: que se pruebe el siguiente de la lista.
+      if (attempt === 1 || response.status === 404 || response.status === 429) {
         throw new Error(`Groq request failed with status ${response.status}`);
       }
       continue;
@@ -101,9 +126,33 @@ async function requestGroqCompletion(
   return null;
 }
 
+/**
+ * Prueba los modelos de texto en orden hasta que uno responda. Si todos fallan, lanza el último error, como cuando
+ * había un solo modelo (quien llama ya lo atiende y usa su respaldo).
+ */
+async function requestTextWithFallback(
+  messages: GroqTextMessage[],
+  temperature: number,
+  deadline?: number
+): Promise<string | null> {
+  let lastError: unknown = null;
+  for (const model of GROQ_TEXT_MODELS) {
+    if (callTimeout(GROQ_TEXT_TIMEOUT_MS, deadline) === 0) break;
+    try {
+      const content = await requestGroqCompletion(messages, temperature, model, GROQ_TEXT_TIMEOUT_MS, deadline);
+      if (content) return content;
+    } catch (error) {
+      lastError = error;
+      console.error(`[Groq] Text model ${model} failed:`, error);
+    }
+  }
+  if (lastError) throw lastError;
+  return null;
+}
+
 /** `deadline` (epoch ms, opcional): no se empiezan llamadas ni reintentos que terminarían después. */
 export async function requestGroqJson(prompt: string, deadline?: number): Promise<string | null> {
-  return requestGroqCompletion(
+  return requestTextWithFallback(
     [
       {
         role: 'system',
@@ -115,8 +164,6 @@ export async function requestGroqJson(prompt: string, deadline?: number): Promis
       },
     ],
     0.5,
-    GROQ_TEXT_MODEL,
-    GROQ_TEXT_TIMEOUT_MS,
     deadline
   );
 }
@@ -162,7 +209,7 @@ export async function requestGroqJsonWithVision(
 }
 
 export async function requestGroqText(prompt: string, systemInstruction: string): Promise<string | null> {
-  return requestGroqCompletion(
+  return requestTextWithFallback(
     [
       {
         role: 'system',
@@ -173,8 +220,6 @@ export async function requestGroqText(prompt: string, systemInstruction: string)
         content: prompt,
       },
     ],
-    0.4,
-    GROQ_TEXT_MODEL,
-    GROQ_TEXT_TIMEOUT_MS
+    0.4
   );
 }
