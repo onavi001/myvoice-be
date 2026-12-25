@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { updateDay, deleteDay, addExerciseToDay, resetDayProgress } from '../controllers/dayController';
 import { requireAuth } from '../middleware/auth';
+import { requireAiQuota } from '../middleware/aiQuota';
+import { applyAdjustment, proposeAdjustment, restoreAdjustment } from '../controllers/sessionAdjustController';
 
 const router = Router();
 router.use(requireAuth);
@@ -97,5 +99,43 @@ router.put('/:id', updateDay);
 router.delete('/:id', deleteDay);
 router.put('/:id/reset', resetDayProgress);
 router.post('/:id/exercises', addExerciseToDay);
+
+/**
+ * @openapi
+ * /api/days/{id}/adjust:
+ *   post:
+ *     tags: [Days]
+ *     summary: Propuesta de la IA para ajustar la sesión de hoy (no guarda nada)
+ *     description: >
+ *       Body con al menos un motivo: minutes (10-180), pain (zonas), equipment ('casa' | 'mancuernas' | 'sin equipo'),
+ *       busy (máquina ocupada) o note. Cuenta para el límite mensual `aiAdjustSession` (10/mes) solo si sale bien.
+ *       Si la IA no responde y solo se pidió menos tiempo, se ajusta con reglas (source = 'rules').
+ *     responses:
+ *       200:
+ *         description: "data: { summary, source: 'ai' | 'rules', changes: [{ exerciseId, action, why, before, after }] }"
+ *       403:
+ *         description: Día ajeno o rutina diseñada por el coach del usuario
+ *       429:
+ *         description: Límite mensual alcanzado (error = AI_QUOTA_EXCEEDED)
+ *       503:
+ *         description: La IA no respondió
+ * /api/days/{id}/adjust/apply:
+ *   post:
+ *     tags: [Days]
+ *     summary: Aplica los cambios aceptados hasta expiresAt (fin del día del usuario, máx. 48 h)
+ *     responses:
+ *       200:
+ *         description: Día con los ejercicios ajustados y `adjustment` { summary, appliedAt, expiresAt, originals }
+ * /api/days/{id}/adjust/restore:
+ *   post:
+ *     tags: [Days]
+ *     summary: Vuelve los ejercicios a como estaban antes del ajuste
+ *     responses:
+ *       200:
+ *         description: Día restaurado
+ */
+router.post('/:id/adjust', requireAiQuota('aiAdjustSession'), proposeAdjustment);
+router.post('/:id/adjust/apply', applyAdjustment);
+router.post('/:id/adjust/restore', restoreAdjustment);
 
 export default router;

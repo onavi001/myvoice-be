@@ -17,6 +17,7 @@ const AiUsageSchema = new Schema<IAiUsage>(
       aiGenerate: { type: Number, default: 0, min: 0 },
       aiImport: { type: Number, default: 0, min: 0 },
       aiRegenerateExercise: { type: Number, default: 0, min: 0 },
+      aiAdjustSession: { type: Number, default: 0, min: 0 },
     },
   },
   { timestamps: true }

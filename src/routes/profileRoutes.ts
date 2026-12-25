@@ -110,7 +110,7 @@ router.use(passwordAttemptLimiter);
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: "data: { month: 'YYYY-MM' (UTC), unlimited, limits, counts, hasCreatedAiRoutine }. counts va por función (aiGenerate, aiImport, aiRegenerateExercise); hasCreatedAiRoutine es true si el usuario generó o importó una rutina con IA en cualquier mes"
+ *         description: "data: { month: 'YYYY-MM' (UTC), unlimited, limits, counts, hasCreatedAiRoutine }. counts va por función (aiGenerate, aiImport, aiRegenerateExercise, aiAdjustSession); hasCreatedAiRoutine es true si el usuario generó o importó una rutina con IA en cualquier mes"
  */
 router.get('/ai-usage', getAiUsage);
 router.get('/training', getTrainingProfile);

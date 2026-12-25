@@ -67,7 +67,7 @@ describe('getAiUsageSummary', () => {
     await reserveAiQuota(user.id, 'aiGenerate', currentUsageMonth());
     const summary = await getAiUsageSummary(user.id);
     expect(summary.unlimited).toBe(false);
-    expect(summary.counts).toEqual({ aiGenerate: 1, aiImport: 0, aiRegenerateExercise: 0 });
+    expect(summary.counts).toEqual({ aiGenerate: 1, aiImport: 0, aiRegenerateExercise: 0, aiAdjustSession: 0 });
     expect(summary.limits.aiGenerate).toBe(5);
 
     const admin = await User.create({ username: 'b', email: 'b@b.b', password: 'x', role: 'admin' });
