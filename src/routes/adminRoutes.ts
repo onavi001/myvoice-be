@@ -136,7 +136,7 @@ const router = Router();
  *   get:
  *     tags: [Admin]
  *     summary: Embudo de usuarios nuevos por semana de registro (solo admin)
- *     description: Registro, rutina creada, primer entrenamiento y vuelta en la 2.ª semana. Solo conteos.
+ *     description: Registro, rutina creada, primer entrenamiento y vuelta en la 2.ª semana. Incluye `starter`, el embudo del plan de inicio por plan creado (primer entreno, 3 entrenos, 2.ª semana, subió de nivel). Solo conteos.
  *     parameters:
  *       - in: query
  *         name: weeks
