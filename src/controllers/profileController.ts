@@ -51,7 +51,7 @@ export const deleteAccount = async (req: Request, res: Response) => {
     if (!parsed.success) {
       return sendError(res, 400, parsed.error.issues[0]?.message ?? 'Escribe tu contraseña para confirmar');
     }
-    const result = await deleteAccountService(userId, parsed.data.password);
+    const result = await deleteAccountService(userId, parsed.data);
     if (!result.ok) return sendError(res, result.status, result.message);
     return sendSuccess(res, 200, 'Cuenta borrada', result.data);
   } catch (error) {
