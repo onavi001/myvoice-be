@@ -124,7 +124,7 @@ router.put('/', updateProfile);
  *   delete:
  *     tags: [Profile]
  *     summary: Borrar la cuenta y todos sus datos
- *     description: "Pide la contraseña. Borra rutinas propias, progreso, uso de IA, comentarios y solicitudes. Si era coach, sus clientes quedan libres y conservan sus rutinas."
+ *     description: "Pide la contraseña, o un ID token de Google del mismo correo (cuentas creadas con Google). Borra rutinas propias, progreso, uso de IA, comentarios y solicitudes. Si era coach, sus clientes quedan libres y conservan sus rutinas."
  *     security:
  *       - bearerAuth: []
  *     requestBody:
@@ -132,13 +132,19 @@ router.put('/', updateProfile);
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [password]
- *             properties:
- *               password: { type: string }
+ *             oneOf:
+ *               - type: object
+ *                 required: [password]
+ *                 properties:
+ *                   password: { type: string }
+ *               - type: object
+ *                 required: [googleIdToken]
+ *                 properties:
+ *                   googleIdToken: { type: string }
  *     responses:
  *       200: { description: Cuenta borrada }
- *       400: { description: Falta la contraseña o es incorrecta }
+ *       400: { description: Falta la confirmación, la contraseña es incorrecta o la cuenta de Google es de otro correo }
+ *       401: { description: El token de Google no es válido }
  *       409: { description: Es el único administrador }
  *       429: { description: Demasiadas contraseñas fallidas en 15 minutos (error = PASSWORD_ATTEMPTS_EXCEEDED) }
  */

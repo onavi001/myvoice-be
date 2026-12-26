@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import AiUsage from '../models/AiUsage';
 import AppFeedback from '../models/AppFeedback';
@@ -11,8 +11,16 @@ import Exercise from '../models/Exercise';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
 import User from '../models/Users';
-import { deleteAccountService } from './accountService';
-import { createRoutineWithRelations } from './routineService';
+
+vi.stubEnv('GOOGLE_CLIENT_IDS', 'web-client.apps.googleusercontent.com');
+const verifyGoogleIdToken = vi.fn();
+vi.mock('../utils/googleIdToken', () => ({
+  verifyGoogleIdToken: (...args: unknown[]) => verifyGoogleIdToken(...args),
+}));
+
+const { deleteAccountService } = await import('./accountService');
+const { createRoutineWithRelations } = await import('./routineService');
+const { deleteAccountSchema } = await import('../validators/profileValidators');
 
 let mongo: MongoMemoryServer;
 
@@ -83,7 +91,7 @@ describe('deleteAccountService', () => {
     await CoachRequest.create({ userId: ana._id, coachId: coach._id, status: 'pending' });
     await AdminCoachRequest.create({ userId: ana._id, message: 'Quiero ser coach', status: 'pending' });
 
-    expect(await deleteAccountService(ana.id, PASSWORD)).toEqual({ ok: true, data: { deleted: true } });
+    expect(await deleteAccountService(ana.id, { password: PASSWORD })).toEqual({ ok: true, data: { deleted: true } });
 
     expect(await User.exists({ _id: ana._id })).toBeNull();
     expect(await Routine.countDocuments({ userId: ana._id })).toBe(0);
@@ -104,7 +112,7 @@ describe('deleteAccountService', () => {
     const ana = await createUser('ana');
     await routineFor(ana.id);
 
-    expect(await deleteAccountService(ana.id, 'otra-cosa')).toEqual({
+    expect(await deleteAccountService(ana.id, { password: 'otra-cosa' })).toEqual({
       ok: false,
       status: 400,
       message: 'La contraseña es incorrecta',
@@ -123,7 +131,7 @@ describe('deleteAccountService', () => {
     await Routine.updateOne({ _id: assigned }, { coachMessage: 'Vamos' });
     await CoachRequest.create({ userId: (await createUser('nuevo'))._id, coachId: coach._id, status: 'pending' });
 
-    expect((await deleteAccountService(coach.id, PASSWORD)).ok).toBe(true);
+    expect((await deleteAccountService(coach.id, { password: PASSWORD })).ok).toBe(true);
 
     const freed = await User.findById(client._id).select('+coachNotes').lean();
     expect(freed?.coachId).toBeUndefined();
@@ -137,17 +145,77 @@ describe('deleteAccountService', () => {
 
   it('el único admin no puede borrar su cuenta', async () => {
     const admin = await createUser('admin', 'admin');
-    expect(await deleteAccountService(admin.id, PASSWORD)).toMatchObject({ ok: false, status: 409 });
+    expect(await deleteAccountService(admin.id, { password: PASSWORD })).toMatchObject({ ok: false, status: 409 });
     expect(await User.exists({ _id: admin._id })).not.toBeNull();
 
     await createUser('admin2', 'admin');
-    expect((await deleteAccountService(admin.id, PASSWORD)).ok).toBe(true);
+    expect((await deleteAccountService(admin.id, { password: PASSWORD })).ok).toBe(true);
   });
 
   it('una cuenta que ya no existe responde 404', async () => {
-    expect(await deleteAccountService(new mongoose.Types.ObjectId().toString(), PASSWORD)).toMatchObject({
+    expect(await deleteAccountService(new mongoose.Types.ObjectId().toString(), { password: PASSWORD })).toMatchObject({
       ok: false,
       status: 404,
     });
+  });
+
+  describe('confirmando con Google (cuentas creadas con Google no conocen su contraseña)', () => {
+    beforeEach(() => verifyGoogleIdToken.mockReset());
+
+    it('con un token de Google del mismo correo borra la cuenta', async () => {
+      const ana = await createUser('ana');
+      await routineFor(ana.id);
+      verifyGoogleIdToken.mockResolvedValue({ email: 'ANA@correo.com', emailVerified: true, name: 'Ana' });
+
+      expect(await deleteAccountService(ana.id, { googleIdToken: 'id-token' })).toEqual({
+        ok: true,
+        data: { deleted: true },
+      });
+      expect(verifyGoogleIdToken).toHaveBeenCalledWith('id-token', ['web-client.apps.googleusercontent.com']);
+      expect(await User.exists({ _id: ana._id })).toBeNull();
+      expect(await Routine.countDocuments({ userId: ana._id })).toBe(0);
+    });
+
+    it('con un token de otro correo no borra nada', async () => {
+      const ana = await createUser('ana');
+      verifyGoogleIdToken.mockResolvedValue({ email: 'otra@gmail.com', emailVerified: true, name: 'Otra' });
+
+      expect(await deleteAccountService(ana.id, { googleIdToken: 'id-token' })).toEqual({
+        ok: false,
+        status: 400,
+        message: 'Esa cuenta de Google no es la de este usuario',
+      });
+      expect(await User.exists({ _id: ana._id })).not.toBeNull();
+    });
+
+    it('con un token inválido o un correo sin verificar no borra nada', async () => {
+      const ana = await createUser('ana');
+      verifyGoogleIdToken.mockResolvedValueOnce(null);
+      expect(await deleteAccountService(ana.id, { googleIdToken: 'malo' })).toMatchObject({ ok: false, status: 401 });
+      verifyGoogleIdToken.mockResolvedValueOnce({ email: 'ana@correo.com', emailVerified: false, name: 'Ana' });
+      expect(await deleteAccountService(ana.id, { googleIdToken: 'id-token' })).toMatchObject({
+        ok: false,
+        status: 401,
+      });
+      expect(await User.exists({ _id: ana._id })).not.toBeNull();
+    });
+  });
+});
+
+describe('deleteAccountSchema', () => {
+  it('acepta la contraseña o un token de Google', () => {
+    expect(deleteAccountSchema.parse({ password: 'x' })).toEqual({ password: 'x' });
+    expect(deleteAccountSchema.parse({ googleIdToken: 't' })).toEqual({ googleIdToken: 't' });
+  });
+
+  it('sin ninguno pide la contraseña', () => {
+    const result = deleteAccountSchema.safeParse({});
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Escribe tu contraseña para confirmar');
+    expect(deleteAccountSchema.safeParse({ password: '' }).success).toBe(false);
+  });
+
+  it('rechaza tokens enormes', () => {
+    expect(deleteAccountSchema.safeParse({ googleIdToken: 'x'.repeat(5000) }).success).toBe(false);
   });
 });

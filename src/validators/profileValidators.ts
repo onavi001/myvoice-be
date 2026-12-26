@@ -20,7 +20,13 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 const DELETE_ACCOUNT_PASSWORD_MESSAGE = 'Escribe tu contraseña para confirmar';
 
-/** DELETE /api/profile: confirmar con la contraseña actual. */
-export const deleteAccountSchema = z.object({
-  password: z.string({ error: DELETE_ACCOUNT_PASSWORD_MESSAGE }).min(1, DELETE_ACCOUNT_PASSWORD_MESSAGE).max(200),
-});
+/**
+ * DELETE /api/profile: confirmar con la contraseña actual o, en cuentas creadas con Google (que no conocen su
+ * contraseña), con un ID token de Google recién obtenido.
+ */
+export const deleteAccountSchema = z.union(
+  [z.object({ password: z.string().min(1).max(200) }), z.object({ googleIdToken: z.string().min(1).max(4096) })],
+  { error: DELETE_ACCOUNT_PASSWORD_MESSAGE }
+);
+
+export type DeleteAccountConfirmation = z.infer<typeof deleteAccountSchema>;
