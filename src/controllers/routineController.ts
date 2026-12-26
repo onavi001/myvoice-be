@@ -28,6 +28,7 @@ import {
   type RoutineLevel,
 } from '../services/routineAiService';
 import { upsertTrainingProfileService } from '../services/trainingProfileService';
+import { buildStarterRoutine, shouldUseStarterPlan } from '../services/starterPlans';
 import { buildSessionExercisePlan } from '../services/routineExercisePlan';
 import { LIMITS, TOO_MANY_DAYS, TOO_MANY_ROUTINES, limitIssueMessage } from '../validators/limits';
 
@@ -247,6 +248,22 @@ export const generateRoutine = async (req: Request, res: Response) => {
     } as const;
 
     await upsertTrainingProfileService(userId, profilePayload);
+
+    if (shouldUseStarterPlan({ level, notes })) {
+      const routine = buildStarterRoutine({
+        name,
+        goal,
+        days: Number(days) || 3,
+        equipment,
+        focus: parsed.data.focus ?? 'equilibrado',
+        sessionDurationMin: profilePayload.sessionDurationMin,
+        heightCm: profilePayload.heightCm,
+        weightKg: profilePayload.weightKg,
+      });
+      // El plan de inicio no usa la IA: no gasta la cuota mensual.
+      (res.locals?.refundAiQuota as (() => void) | undefined)?.();
+      return sendSuccess(res, 200, 'Rutina generada correctamente', { ...routine, userId, starterPlan: true });
+    }
 
     const draft = await generateRoutineDraft({
       userId,

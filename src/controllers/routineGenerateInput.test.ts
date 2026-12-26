@@ -38,6 +38,26 @@ describe('POST /api/routines/generate', () => {
     expect(status).toBe(200);
   });
 
+  it('un principiante sin notas recibe el plan de inicio sin IA y no gasta su cuota', async () => {
+    const res = { status: vi.fn(), json: vi.fn(), locals: { refundAiQuota: vi.fn() } };
+    res.status.mockReturnValue(res);
+    await generateRoutine(
+      {
+        userId: 'u1',
+        body: { name: 'Empiezo', goal: 'fuerza', level: 'principiante', days: 2, equipment: 'gym' },
+      } as unknown as Request,
+      res as unknown as Response
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    const data = res.json.mock.calls[0][0].data;
+    expect(data.starterPlan).toBe(true);
+    expect(data.userId).toBe('u1');
+    expect(data.name).toBe('Empiezo (fuerza)');
+    expect(data.days).toHaveLength(2);
+    expect(requestGroqJson).not.toHaveBeenCalled();
+    expect(res.locals.refundAiQuota).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['notas demasiado largas', { notes: 'a'.repeat(1001) }, 'Notas: máximo 1000 caracteres'],
     ['un nombre demasiado largo', { name: 'a'.repeat(121) }, 'Nombre: máximo 120 caracteres'],

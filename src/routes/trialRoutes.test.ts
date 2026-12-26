@@ -52,7 +52,7 @@ beforeEach(async () => {
   }));
 });
 
-const generate = (ip: string, body: unknown = { goal: 'fuerza', level: 'principiante', days: 3, equipment: 'gym' }) =>
+const generate = (ip: string, body: unknown = { goal: 'fuerza', level: 'intermedio', days: 3, equipment: 'gym' }) =>
   fetch(`${baseUrl}/api/trial/routine`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
@@ -67,7 +67,7 @@ describe('POST /api/trial/routine', () => {
     expect(data.days).toHaveLength(1);
     expect(data.userId).toBeUndefined();
     expect(generateRoutineDraft).toHaveBeenCalledWith(
-      expect.objectContaining({ goal: 'fuerza', level: 'principiante', days: 3, equipment: 'gym' })
+      expect.objectContaining({ goal: 'fuerza', level: 'intermedio', days: 3, equipment: 'gym' })
     );
   });
 
@@ -110,5 +110,41 @@ describe('POST /api/trial/routine', () => {
     expect(res.status).toBe(400);
     expect(generateRoutineDraft).not.toHaveBeenCalled();
     expect(await TrialUsage.countDocuments({})).toBe(0);
+  });
+});
+
+describe('POST /api/trial/routine con el plan de inicio', () => {
+  const beginner = { goal: 'hipertrofia', level: 'principiante', days: 3, equipment: 'casa' };
+
+  it('un principiante sin notas recibe el plan de inicio al instante, sin IA ni gastar pruebas', async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const res = await generate('10.0.2.1', beginner);
+      expect(res.status).toBe(200);
+      const { data } = await res.json();
+      expect(data.starterPlan).toBe(true);
+      expect(data.userId).toBeUndefined();
+      expect(data.days).toHaveLength(3);
+      expect(data.days[0].dayName).toBe('Cuerpo completo A');
+      expect(data.days[0].exercises[0].name).toBe('Sentadilla');
+    }
+    expect(generateRoutineDraft).not.toHaveBeenCalled();
+    expect(await TrialUsage.countDocuments({})).toBe(0);
+  });
+
+  it('respeta el enfoque elegido', async () => {
+    const res = await generate('10.0.2.2', { ...beginner, focus: 'pierna_gluteo' });
+    const { data } = await res.json();
+    expect(data.days[0].dayName).toBe('Pierna y glúteo A');
+  });
+
+  it('un enfoque que no existe es un error', async () => {
+    expect((await generate('10.0.2.3', { ...beginner, focus: 'brazos' })).status).toBe(400);
+  });
+
+  it('con notas usa la IA', async () => {
+    const res = await generate('10.0.2.4', { ...beginner, notes: 'Me duele la rodilla' });
+    expect(res.status).toBe(200);
+    expect(generateRoutineDraft).toHaveBeenCalledTimes(1);
+    expect(await TrialUsage.countDocuments({})).toBeGreaterThan(0);
   });
 });

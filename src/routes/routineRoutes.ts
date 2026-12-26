@@ -106,7 +106,7 @@ router.post('/', createRoutine);
  *   post:
  *     tags: [Routines]
  *     summary: Generar un borrador de rutina con IA
- *     description: Cuenta para el límite mensual `aiGenerate` del plan gratis (5/mes). Solo cuentan las respuestas exitosas; los admins no tienen límite.
+ *     description: Cuenta para el límite mensual `aiGenerate` del plan gratis (5/mes). Solo cuentan las respuestas exitosas; los admins no tienen límite. Un principiante sin notas recibe el plan de inicio (sin IA, `starterPlan: true`, no cuenta); `focus` opcional (equilibrado, pierna_gluteo, tren_superior).
  *     security:
  *       - bearerAuth: []
  *     responses:

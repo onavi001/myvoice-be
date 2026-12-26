@@ -31,6 +31,8 @@ export const requireAiQuota = (feature: AiFeature) => async (req: Request, res: 
         console.error('[aiQuota] No se pudo devolver la cuota:', error)
       );
     };
+    // Para la ruta que al final no usa la IA (plan de inicio): devuelve la unidad aunque responda bien.
+    res.locals.refundAiQuota = refund;
     res.on('finish', () => {
       if (res.statusCode >= 400) refund();
     });

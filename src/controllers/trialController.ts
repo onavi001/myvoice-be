@@ -4,6 +4,7 @@ import { generateRoutineSchema } from '../validators/routineValidators';
 import { limitIssueMessage } from '../validators/limits';
 import { generateRoutineDraft } from '../services/routineAiService';
 import { reserveTrial } from '../services/trialService';
+import { buildStarterRoutine, shouldUseStarterPlan } from '../services/starterPlans';
 
 const TRIAL_MESSAGES = {
   ip: 'Ya probaste varias veces hoy. Crea tu cuenta gratis para generar más rutinas.',
@@ -20,6 +21,22 @@ export const generateTrialRoutine = async (req: Request, res: Response) => {
       limitIssueMessage(parsed.error.issues) ?? 'Datos de rutina inválidos',
       parsed.error.issues
     );
+  }
+
+  const input = parsed.data;
+  if (shouldUseStarterPlan({ level: input.level ?? 'principiante', notes: input.notes ?? '' })) {
+    // Sin IA: no gasta las pruebas del día (solo protegen el coste de la IA).
+    const routine = buildStarterRoutine({
+      name: input.name ?? 'Mi rutina',
+      goal: input.goal ?? 'hipertrofia',
+      days: Number(input.days) || 3,
+      equipment: input.equipment ?? 'gym',
+      focus: input.focus ?? 'equilibrado',
+      sessionDurationMin: Number(input.sessionDurationMin) || 45,
+      heightCm: Number(input.heightCm) || 170,
+      weightKg: Number(input.weightKg) || 70,
+    });
+    return sendSuccess(res, 200, 'Rutina generada correctamente', { ...routine, starterPlan: true });
   }
 
   let release: (() => Promise<void>) | null = null;

@@ -34,6 +34,11 @@ beforeAll(async () => {
     if (failNext) return res.status(500).json({ message: 'IA caída' });
     return res.status(200).json({ message: 'ok' });
   });
+  // Una ruta que al final no usó la IA (plan de inicio) y devuelve la unidad.
+  app.post('/free', requireAiQuota('aiImport'), (_req, res) => {
+    (res.locals.refundAiQuota as (() => void) | undefined)?.();
+    return res.status(200).json({ message: 'sin IA' });
+  });
   server = app.listen(0);
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -99,5 +104,12 @@ describe('requireAiQuota', () => {
 
   it('sin usuario responde 401', async () => {
     expect((await fetch(`${baseUrl}/import`, { method: 'POST' })).status).toBe(401);
+  });
+
+  it('si la ruta no usó la IA puede devolver la unidad aunque responda bien', async () => {
+    const res = await fetch(`${baseUrl}/free`, { method: 'POST', headers: { 'x-user': userId } });
+    expect(res.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await used()).toBe(0);
   });
 });
