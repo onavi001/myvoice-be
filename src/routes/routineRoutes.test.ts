@@ -126,3 +126,64 @@ describe('ids de rutina mal formados', () => {
     expect(await Day.countDocuments({})).toBe(0);
   });
 });
+
+describe('plan de inicio y su etapa', () => {
+  it('POST / guarda starterPlan con etapa 1 y PUT sube la etapa sin perder las marcas ni los datos del día', async () => {
+    const user = await createUser('ana');
+    const token = signSessionToken(user);
+    const created = await post('/api/routines', { name: 'Plan de inicio', days: [], starterPlan: true }, token);
+    expect(created.status).toBe(201);
+    const routine = (await created.json()).data;
+    expect(routine).toMatchObject({ starterPlan: true, starterStage: 1 });
+
+    await post(
+      `/api/routines/${routine._id}/days`,
+      { dayName: 'Lunes', musclesWorked: ['pierna'], exercises: [exercise({ completed: true })] },
+      token
+    );
+    const saved = await Routine.findById(routine._id).populate({ path: 'days', populate: { path: 'exercises' } });
+    const [day] = saved!.days as unknown as {
+      _id: mongoose.Types.ObjectId;
+      exercises: { _id: mongoose.Types.ObjectId }[];
+    }[];
+
+    const res = await fetch(`${baseUrl}/api/routines/${routine._id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        routineData: {
+          starterStage: 2,
+          days: [
+            {
+              _id: day._id.toString(),
+              dayName: 'Lunes',
+              musclesWorked: ['pierna'],
+              exercises: [{ _id: day.exercises[0]._id.toString(), sets: 4 }],
+            },
+          ],
+        },
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const updated = (await res.json()).data;
+    expect(updated).toMatchObject({ name: 'Plan de inicio', starterPlan: true, starterStage: 2 });
+    expect(updated.days[0].musclesWorked).toEqual(['pierna']);
+    expect(updated.days[0].exercises[0]).toMatchObject({ name: 'Sentadilla', sets: 4, reps: 10, completed: true });
+  });
+
+  it('una rutina normal no tiene etapa y rechaza etapas fuera de 1-3', async () => {
+    const user = await createUser('ana');
+    const token = signSessionToken(user);
+    const routine = (await (await post('/api/routines', { name: 'Mía', days: [] }, token)).json()).data;
+    expect(routine.starterPlan).toBeUndefined();
+    expect(routine.starterStage).toBeUndefined();
+
+    const res = await fetch(`${baseUrl}/api/routines/${routine._id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ routineData: { starterStage: 7, days: [] } }),
+    });
+    expect(res.status).toBe(400);
+  });
+});
