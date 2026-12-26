@@ -76,6 +76,8 @@ export const generateRoutineSchema = z.object({
   level: z.enum(['principiante', 'intermedio', 'avanzado']).optional(),
   equipment: z.enum(['gym', 'casa', 'pesas']).optional(),
   biologicalSex: z.enum(['masculino', 'femenino']).optional(),
+  /** Plan de inicio: qué zona priorizar. Las apps anteriores no lo mandan (equilibrado). */
+  focus: z.enum(['equilibrado', 'pierna_gluteo', 'tren_superior']).optional(),
   days: z.unknown().optional(),
   heightCm: z.unknown().optional(),
   weightKg: z.unknown().optional(),

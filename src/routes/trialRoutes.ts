@@ -11,6 +11,7 @@ const router = Router();
  *     summary: Generar una rutina con IA sin cuenta (no se guarda)
  *     description: >
  *       Para que una persona nueva vea su rutina antes de registrarse. Mismo cuerpo que /api/routines/generate.
+ *       Un principiante sin notas recibe el plan de inicio (sin IA, `starterPlan: true`) y no gasta pruebas.
  *       Límite diario por conexión (TRIAL_PER_IP_PER_DAY, 3) y global (TRIAL_GLOBAL_PER_DAY, 200); las
  *       generaciones fallidas no cuentan. La IP solo se guarda como HMAC.
  *     responses:
