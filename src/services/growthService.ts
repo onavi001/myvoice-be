@@ -23,12 +23,29 @@ export type FunnelCounts = {
 
 export type GrowthCohort = FunnelCounts & { weekStart: string };
 
+/**
+ * Embudo del plan de inicio (principiantes, sin IA), por plan creado en la ventana. Un entreno es un día del plan
+ * con al menos un ejercicio marcado como hecho en una fecha (UTC).
+ */
+export type StarterFunnel = {
+  plans: number;
+  firstWorkout: number;
+  threeWorkouts: number;
+  /** Planes con 14 días o más: los únicos que pueden haber vuelto la 2.ª semana. */
+  week2Eligible: number;
+  /** De los anteriores, entrenaron entre el día 7 y el 14 desde que se creó el plan. */
+  returnedWeek2: number;
+  /** Aceptaron subir al menos a la etapa 2. */
+  leveledUp: number;
+};
+
 export type GrowthFunnel = {
   weeks: number;
   cohorts: GrowthCohort[];
   totals: FunnelCounts;
   /** Personas distintas que entrenaron en los últimos 7 días, sin importar cuándo se registraron. */
   activeLast7Days: number;
+  starter: StarterFunnel;
 };
 
 const emptyCounts = (): FunnelCounts => ({
@@ -101,5 +118,70 @@ export async function getGrowthFunnel(weeks: number, now = new Date()): Promise<
     }
   }
 
-  return { weeks, cohorts, totals, activeLast7Days: activeIds.length };
+  return {
+    weeks,
+    cohorts,
+    totals,
+    activeLast7Days: activeIds.length,
+    starter: await getStarterFunnel(firstWeek, now),
+  };
+}
+
+async function getStarterFunnel(since: Date, now: Date): Promise<StarterFunnel> {
+  const plans = await Routine.find(
+    { starterPlan: true, createdAt: { $gte: since } },
+    { _id: 1, userId: 1, createdAt: 1, starterStage: 1 }
+  ).lean<{ _id: Types.ObjectId; userId: Types.ObjectId; createdAt: Date; starterStage?: number }[]>();
+  const funnel: StarterFunnel = {
+    plans: plans.length,
+    firstWorkout: 0,
+    threeWorkouts: 0,
+    week2Eligible: 0,
+    returnedWeek2: 0,
+    leveledUp: 0,
+  };
+  if (plans.length === 0) return funnel;
+
+  // userId va en el filtro para usar el índice { userId, date } de Progress.
+  const sessions = await Progress.aggregate<{ _id: { routineId: Types.ObjectId }; dates: Date[] }>([
+    {
+      $match: {
+        userId: { $in: [...new Set(plans.map((p) => String(p.userId)))].map((id) => new Types.ObjectId(id)) },
+        routineId: { $in: plans.map((p) => p._id) },
+        completed: true,
+      },
+    },
+    {
+      $group: {
+        _id: {
+          routineId: '$routineId',
+          dayId: '$dayId',
+          day: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
+        },
+        at: { $min: '$date' },
+      },
+    },
+    { $group: { _id: { routineId: '$_id.routineId' }, dates: { $push: '$at' } } },
+  ]);
+  const sessionsByPlan = new Map(sessions.map((row) => [String(row._id.routineId), row.dates]));
+
+  for (const plan of plans) {
+    const dates = sessionsByPlan.get(String(plan._id)) ?? [];
+    const created = plan.createdAt.getTime();
+    const eligible = now.getTime() - created >= 2 * WEEK_MS;
+    if (dates.length >= 1) funnel.firstWorkout += 1;
+    if (dates.length >= 3) funnel.threeWorkouts += 1;
+    if (eligible) funnel.week2Eligible += 1;
+    if (
+      eligible &&
+      dates.some((d) => {
+        const offset = new Date(d).getTime() - created;
+        return offset >= WEEK_MS && offset < 2 * WEEK_MS;
+      })
+    ) {
+      funnel.returnedWeek2 += 1;
+    }
+    if ((plan.starterStage ?? 1) >= 2) funnel.leveledUp += 1;
+  }
+  return funnel;
 }
