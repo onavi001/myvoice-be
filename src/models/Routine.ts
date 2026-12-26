@@ -13,6 +13,10 @@ export interface IRoutine {
   assignmentSeenAt?: Date;
   /** Código del enlace para compartir (sin datos personales). Sin él la rutina no se puede ver por enlace. */
   shareCode?: string;
+  /** Plan de inicio para principiantes (sin IA). Solo esas rutinas tienen etapa. */
+  starterPlan?: boolean;
+  /** Etapa de progresión del plan de inicio (1-3), la sube la app cuando el usuario acepta subir de nivel. */
+  starterStage?: number;
   days: Types.ObjectId[] | IDay[];
   createdAt: Date;
   updatedAt: Date;
@@ -24,6 +28,8 @@ const RoutineSchema: Schema = new Schema<IRoutine>({
   coachMessage: { type: String, maxlength: 500 },
   assignmentSeenAt: { type: Date },
   shareCode: { type: String },
+  starterPlan: { type: Boolean },
+  starterStage: { type: Number, min: 1, max: 3 },
   name: { type: String, required: true },
   days: [{ type: Schema.Types.ObjectId, ref: 'Day' }],
   createdAt: { type: Date, default: Date.now },

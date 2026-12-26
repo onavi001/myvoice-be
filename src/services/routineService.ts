@@ -48,8 +48,10 @@ export async function createRoutineWithRelations(input: {
   couchId?: string;
   name: string;
   days: DayInput[];
+  starterPlan?: boolean;
 }): Promise<string> {
   const { userId, couchId, name, days } = input;
+  const starter = input.starterPlan ? { starterPlan: true, starterStage: 1 } : {};
 
   return runWithOptionalTransaction(
     async (session) => {
@@ -82,6 +84,7 @@ export async function createRoutineWithRelations(input: {
             couchId,
             name,
             days: dayIds,
+            ...starter,
           },
         ],
         { session }
@@ -111,6 +114,7 @@ export async function createRoutineWithRelations(input: {
         couchId,
         name,
         days: dayIds,
+        ...starter,
       });
       return (routine._id as mongoose.Types.ObjectId).toString();
     }
@@ -184,12 +188,19 @@ export async function addDayWithExercises(input: {
   );
 }
 
-export async function updateRoutineWithRelations(input: { routineId: string; name?: string; days: DayInput[] }) {
-  const { routineId, name, days } = input;
+export async function updateRoutineWithRelations(input: {
+  routineId: string;
+  name?: string;
+  days: DayInput[];
+  starterStage?: number;
+}) {
+  const { routineId, name, days, starterStage } = input;
   const routine = await Routine.findById(routineId);
   if (!routine) return null;
 
   routine.name = name ?? routine.name;
+  // Solo un plan de inicio tiene etapa: en otra rutina se ignora.
+  if (starterStage !== undefined && routine.starterPlan) routine.starterStage = starterStage;
 
   // Solo se reutilizan días y ejercicios que ya pertenecen a esta rutina. Un _id ajeno se trata como
   // elemento nuevo; si no, cualquiera con el id de un día o ejercicio de otro usuario podría editarlo.

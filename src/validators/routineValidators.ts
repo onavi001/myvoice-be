@@ -45,12 +45,17 @@ export const createRoutineSchema = z.object({
   // couchId no se acepta aquí: las rutinas de coach se asignan solo vía /api/coaches.
   // Zod descarta el campo si un cliente viejo lo envía.
   days: z.array(dayInputSchema).max(LIMITS.days, TOO_MANY_DAYS).default([]),
+  /** El plan de inicio que generó el servidor; empieza en la etapa 1. */
+  starterPlan: z.boolean().optional(),
 });
+
+export const STARTER_STAGE_MAX = 3;
 
 export const updateRoutineSchema = z.object({
   routineData: z.object({
     name: limitedText('Nombre', LIMITS.name).min(1).optional(),
     days: z.array(dayInputSchema).max(LIMITS.days, TOO_MANY_DAYS),
+    starterStage: z.number().int().min(1).max(STARTER_STAGE_MAX).optional(),
   }),
 });
 

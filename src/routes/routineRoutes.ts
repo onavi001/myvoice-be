@@ -30,6 +30,7 @@ router.use(requireAuth);
  *   post:
  *     tags: [Routines]
  *     summary: Crear rutina
+ *     description: "`starterPlan: true` marca el plan de inicio que devolvió /generate; la rutina empieza en `starterStage: 1`."
  *     requestBody:
  *       required: true
  *       content:
@@ -58,6 +59,7 @@ router.use(requireAuth);
  *   put:
  *     tags: [Routines]
  *     summary: Actualizar rutina
+ *     description: "Cuerpo `{ routineData: { name?, days, starterStage? } }`. `starterStage` (1-3) solo cambia en un plan de inicio."
  *     parameters:
  *       - in: path
  *         name: routineId

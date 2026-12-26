@@ -97,6 +97,7 @@ export const updateRoutine = async (req: Request, res: Response) => {
       routineId,
       name: routineData.name,
       days: routineData.days,
+      starterStage: routineData.starterStage,
     });
     const updatedRoutine = await populateRoutineById(routineId);
     return sendSuccess(res, 200, 'Rutina actualizada correctamente', updatedRoutine);
@@ -119,7 +120,7 @@ export const createRoutine = async (req: Request, res: Response) => {
         parsed.error.issues
       );
     }
-    const { name, days } = parsed.data;
+    const { name, days, starterPlan } = parsed.data;
     if ((await Routine.countDocuments({ userId })) >= LIMITS.routinesPerUser) {
       return sendError(res, 400, TOO_MANY_ROUTINES);
     }
@@ -128,6 +129,7 @@ export const createRoutine = async (req: Request, res: Response) => {
       userId,
       name,
       days,
+      starterPlan,
     });
     const populatedRoutine = await populateRoutineById(routineId);
     return sendSuccess(res, 201, 'Rutina creada correctamente', populatedRoutine);
