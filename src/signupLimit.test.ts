@@ -4,7 +4,10 @@ import type { Server } from 'http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.stubEnv('VERCEL', '1');
-vi.mock('./utils/mongodb', () => ({ connectDB: vi.fn(async () => undefined) }));
+vi.mock('./utils/mongodb', () => ({
+  connectDB: vi.fn(async () => true),
+  requireDb: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
 const { SIGNUP_RATE_LIMIT_MAX } = await import('./config');
 const { default: app } = await import('./index');
 

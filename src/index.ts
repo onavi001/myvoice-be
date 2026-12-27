@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 // @ts-ignore
 import swaggerJSDoc from 'swagger-jsdoc';
-import { connectDB } from './utils/mongodb';
+import { connectDB, requireDb } from './utils/mongodb';
 import {
   AUTH_RATE_LIMIT_MAX,
   API_RATE_LIMIT_MAX,
@@ -221,6 +221,10 @@ app.use('/api/csp-report', cspReportLimiter, cspReportRoutes);
 app.use('/api', apiLimiter);
 
 app.post('/api/users', signupLimiter);
+// Salud y versión de la app responden aunque la base no esté: /api/health dice qué falla.
+app.use('/api/health', healthRoutes);
+app.use('/api/app', appRoutes);
+app.use('/api', requireDb);
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -233,8 +237,6 @@ app.use('/api/days', dayRoutes);
 app.use('/api/videos', videoRoutes);
 app.use('/api/clients', clientRoutes);
 app.use('/api/chatBot', chatBotRoutes);
-app.use('/api/app', appRoutes);
-app.use('/api/health', healthRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/trial', trialRoutes);
 app.use('/api/shared-routines', sharedRoutineRoutes);
@@ -243,6 +245,12 @@ app.use('/api', apiNotFound);
 app.use(errorHandler);
 
 void connectDB();
+
+// Una promesa rechazada sin manejar apaga Node, y en Vercel eso es un 500 FUNCTION_INVOCATION_FAILED para la
+// petición en curso. Se registra para verlo en los logs sin tirar la instancia.
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
 
 /**
  * Vercel lee este objeto al construir (@vercel/node). Sin él la función se corta a los 10 s (plan Hobby) y la IA
