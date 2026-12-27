@@ -99,6 +99,21 @@ describe('GET /api/health', () => {
     }
   });
 
+  it('db-audit: devuelve solo los tipos de problema y guarda el resultado unas horas', async () => {
+    await mongoose.connection.db!.dropDatabase();
+    const first = await realFetch(`${baseUrl}/api/health/db-audit`);
+    expect(first.status).toBe(503);
+    const body = (await first.json()).data;
+    expect(body.ok).toBe(false);
+    expect(body.issues[0]).toEqual({ type: 'missing_collection', collection: 'users' });
+    expect(body.issues[0]).not.toHaveProperty('detail');
+
+    // Aunque la base cambie, la respuesta guardada se mantiene: el endpoint público no puede usarse para cargarla.
+    await mongoose.connection.db!.createCollection('users');
+    const second = (await (await realFetch(`${baseUrl}/api/health/db-audit`)).json()).data;
+    expect(second.checkedAt).toBe(body.checkedAt);
+  });
+
   it('503 si la base de datos no está conectada', async () => {
     groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
     await mongoose.disconnect();

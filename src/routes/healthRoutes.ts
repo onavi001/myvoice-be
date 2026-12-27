@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express';
-import { checkHealth } from '../services/healthService';
-import { sendSuccess } from '../utils/apiResponse';
+import { checkDbAudit, checkHealth } from '../services/healthService';
+import { sendError, sendSuccess } from '../utils/apiResponse';
 
 export { resetHealthCache } from '../services/healthService';
 
@@ -22,6 +22,30 @@ const router = Router();
 router.get('/', async (_req: Request, res: Response) => {
   const health = await checkHealth();
   return sendSuccess(res, health.ok ? 200 : 503, health.ok ? 'OK' : 'Servicio degradado', health);
+});
+
+/**
+ * @openapi
+ * /api/health/db-audit:
+ *   get:
+ *     tags: [App]
+ *     summary: Auditoría de la estructura de la base (solo lectura, guardada 6 horas)
+ *     description: Colecciones con validador, índices esperados y datos con formato viejo. Solo devuelve tipos de problema y colección; el detalle va a los logs.
+ *     responses:
+ *       200:
+ *         description: Sin problemas
+ *       503:
+ *         description: Hay problemas (o la base no está conectada)
+ */
+router.get('/db-audit', async (_req: Request, res: Response) => {
+  try {
+    const audit = await checkDbAudit();
+    if (!audit) return sendError(res, 503, 'Base de datos no conectada');
+    return sendSuccess(res, audit.ok ? 200 : 503, audit.ok ? 'OK' : 'Problemas en la base de datos', audit);
+  } catch (error) {
+    console.error('[health] DB audit error:', error);
+    return sendError(res, 503, 'No se pudo auditar la base de datos');
+  }
 });
 
 export default router;

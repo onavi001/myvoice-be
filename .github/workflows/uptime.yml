@@ -50,6 +50,11 @@ jobs:
           check "API: versión de la app" "https://myvoice-be.vercel.app/api/app/version?platform=android" 'latestVersion'
           check "Web: portada" "https://myvoice-fit.netlify.app/" 'id="root"'
           check "Web: página para buscadores" "https://myvoice-fit.netlify.app/rutina-principiantes-casa" 'Rutina para principiantes'
+          # Una vez al día (y al lanzarlo a mano): auditoría de la estructura de la base (solo lectura).
+          if [ "$(date -u +%H)" = "14" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            check "Base de datos: validadores, índices y datos con formato viejo" \
+              "https://myvoice-be.vercel.app/api/health/db-audit" '"message":"OK"'
+          fi
           if [ "$SIMULATE_FAILURE" = "true" ]; then
             printf -- '- **Prueba**: fallo simulado desde «Run workflow» (no es un problema real).\n' >> failures.md
           fi
@@ -73,7 +78,7 @@ jobs:
                 echo
                 echo "Ejecución: $RUN_URL"
                 echo
-                echo "Para \`/api/health\`: \`db: false\` es MongoDB; \`groq.ok: false\` con \`missing\` dice qué modelos ya no ofrece Groq (se cambian con GROQ_TEXT_MODELS / GROQ_VISION_MODELS en Vercel)."
+                echo "Para \`/api/health\`: \`db: false\` es MongoDB; \`groq.ok: false\` con \`missing\` dice qué modelos ya no ofrece Groq (se cambian con GROQ_TEXT_MODELS / GROQ_VISION_MODELS en Vercel). Para \`/api/health/db-audit\`: el detalle está en los logs de Vercel o con \`npm run db:health-check\` en local."
                 echo
                 echo "Este issue se cierra solo cuando todo vuelve a responder."
               } > body.md
