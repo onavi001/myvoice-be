@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
-import { chatBotLimiter } from '../middleware/chatBotLimiter';
+import { chatBotDailyLimit } from '../middleware/chatBotDailyLimit';
 import { postChatBot } from '../controllers/chatBotController';
 
 const router = Router();
@@ -39,8 +39,8 @@ router.use(requireAuth);
  *       401:
  *         description: No autenticado
  *       429:
- *         description: Más de 40 mensajes en una hora (error = CHATBOT_RATE_LIMIT_EXCEEDED)
+ *         description: Más de 30 mensajes en 24 horas desde el primero (error = CHATBOT_DAILY_LIMIT_EXCEEDED); el mensaje dice cuándo volver
  */
-router.post('/', chatBotLimiter, postChatBot);
+router.post('/', chatBotDailyLimit, postChatBot);
 
 export default router;
