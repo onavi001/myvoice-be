@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import ChallengeEnrollment, { CHALLENGE_DAYS, CHALLENGE_GOAL } from '../models/ChallengeEnrollment';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
 import User from '../models/Users';
@@ -39,6 +40,22 @@ export type StarterFunnel = {
   leveledUp: number;
 };
 
+/**
+ * Embudo del reto de 30 días, por persona apuntada (o que lo reinició) en la ventana. Un día entrenado es una fecha
+ * (UTC) con algún ejercicio hecho, de cualquier rutina, dentro de los 30 días desde que se apuntó.
+ */
+export type ChallengeFunnel = {
+  joined: number;
+  /** Entrenaron al menos un día. */
+  trained: number;
+  /** Llegaron a la mitad de la meta. */
+  halfway: number;
+  /** Llegaron a la meta dentro de los 30 días. */
+  completed: number;
+  /** Ya pasaron sus 30 días: el denominador justo para `completed`. */
+  ended: number;
+};
+
 export type GrowthFunnel = {
   weeks: number;
   cohorts: GrowthCohort[];
@@ -46,6 +63,7 @@ export type GrowthFunnel = {
   /** Personas distintas que entrenaron en los últimos 7 días, sin importar cuándo se registraron. */
   activeLast7Days: number;
   starter: StarterFunnel;
+  challenge: ChallengeFunnel;
 };
 
 const emptyCounts = (): FunnelCounts => ({
@@ -124,6 +142,7 @@ export async function getGrowthFunnel(weeks: number, now = new Date()): Promise<
     totals,
     activeLast7Days: activeIds.length,
     starter: await getStarterFunnel(firstWeek, now),
+    challenge: await getChallengeFunnel(firstWeek, now),
   };
 }
 
@@ -182,6 +201,47 @@ async function getStarterFunnel(since: Date, now: Date): Promise<StarterFunnel> 
       funnel.returnedWeek2 += 1;
     }
     if ((plan.starterStage ?? 1) >= 2) funnel.leveledUp += 1;
+  }
+  return funnel;
+}
+
+async function getChallengeFunnel(since: Date, now: Date): Promise<ChallengeFunnel> {
+  const enrollments = await ChallengeEnrollment.find({ startedAt: { $gte: since } }, { userId: 1, startedAt: 1 }).lean<
+    { userId: Types.ObjectId; startedAt: Date }[]
+  >();
+  const funnel: ChallengeFunnel = { joined: enrollments.length, trained: 0, halfway: 0, completed: 0, ended: 0 };
+  if (enrollments.length === 0) return funnel;
+
+  const windowMs = CHALLENGE_DAYS * DAY_MS;
+  const earliest = new Date(Math.min(...enrollments.map((e) => e.startedAt.getTime())));
+  // Un documento por usuario y fecha UTC con algún ejercicio hecho desde el primer inicio.
+  const rows = await Progress.aggregate<{ _id: { userId: Types.ObjectId; day: string }; first: Date; last: Date }>([
+    { $match: { userId: { $in: enrollments.map((e) => e.userId) }, completed: true, date: { $gte: earliest } } },
+    {
+      $group: {
+        _id: { userId: '$userId', day: { $dateToString: { format: '%Y-%m-%d', date: '$date' } } },
+        first: { $min: '$date' },
+        last: { $max: '$date' },
+      },
+    },
+  ]);
+  const daysByUser = new Map<string, { first: number; last: number }[]>();
+  for (const row of rows) {
+    const key = String(row._id.userId);
+    daysByUser.set(key, [...(daysByUser.get(key) ?? []), { first: row.first.getTime(), last: row.last.getTime() }]);
+  }
+
+  const half = Math.ceil(CHALLENGE_GOAL / 2);
+  for (const { userId, startedAt } of enrollments) {
+    const start = startedAt.getTime();
+    // El día cuenta si entrenó en algún momento dentro de la ventana (antes y después de apuntarse, el mismo día).
+    const days = (daysByUser.get(String(userId)) ?? []).filter(
+      ({ first, last }) => last >= start && first < start + windowMs
+    ).length;
+    if (days >= 1) funnel.trained += 1;
+    if (days >= half) funnel.halfway += 1;
+    if (days >= CHALLENGE_GOAL) funnel.completed += 1;
+    if (now.getTime() - start >= windowMs) funnel.ended += 1;
   }
   return funnel;
 }
