@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { GROQ_API_KEY } from '../config';
 import { connectDB } from '../utils/mongodb';
 import { runDbAudit, type DbAuditIssue } from './dbAuditService';
-import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
+import { GROQ_CHAT_MODELS, GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
 import { getClientErrorHealth, type ClientErrorHealth } from './clientErrorService';
 import { getAiHealth, type AiHealth } from './aiCallStatsService';
 
@@ -119,7 +119,7 @@ export async function checkDbAudit(): Promise<PublicDbAudit | null> {
  * retiró los modelos y toda la IA caía a los respaldos sin que nadie se enterara.
  */
 async function fetchGroqHealth(): Promise<GroqHealth> {
-  const configured = [...new Set([...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS])];
+  const configured = [...new Set([...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS, ...GROQ_CHAT_MODELS])];
   const down: GroqHealth = { ok: false, text: 0, vision: 0, missing: configured };
   if (!GROQ_API_KEY) return down;
   try {

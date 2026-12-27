@@ -51,7 +51,15 @@ describe('modelos de Groq', () => {
 
     requested = [];
     expect(await requestGroqText('hola', 'sistema')).toBe('respuesta');
-    expect(requested).toEqual([GROQ_TEXT_MODELS[0], GROQ_TEXT_MODELS[1]]);
+    expect(requested).toEqual(['openai/gpt-oss-20b']);
+  });
+
+  it('el chat empieza por el modelo pequeño y deja el grande para el final', async () => {
+    const { GROQ_CHAT_MODELS, requestGroqText } = await load();
+    expect(GROQ_CHAT_MODELS).toEqual(['openai/gpt-oss-20b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-120b']);
+    answer = (model) => (model === 'openai/gpt-oss-20b' ? gone() : ok('respuesta'));
+    expect(await requestGroqText('hola', 'sistema')).toBe('respuesta');
+    expect(requested).toEqual(['openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
   });
 
   it('si un modelo agotó su cupo (429) pasa al siguiente sin reintentarlo', async () => {
@@ -93,9 +101,11 @@ describe('modelos de Groq', () => {
   it('las listas se pueden cambiar con variables de entorno sin tocar código', async () => {
     vi.stubEnv('GROQ_TEXT_MODELS', ' nuevo-texto , otro ');
     vi.stubEnv('GROQ_VISION_MODELS', 'nuevo-vision');
+    vi.stubEnv('GROQ_CHAT_MODELS', 'nuevo-chat');
     answer = () => ok('x');
-    const { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } = await load();
+    const { GROQ_TEXT_MODELS, GROQ_VISION_MODELS, GROQ_CHAT_MODELS } = await load();
     expect(GROQ_TEXT_MODELS).toEqual(['nuevo-texto', 'otro']);
     expect(GROQ_VISION_MODELS).toEqual(['nuevo-vision']);
+    expect(GROQ_CHAT_MODELS).toEqual(['nuevo-chat']);
   });
 });

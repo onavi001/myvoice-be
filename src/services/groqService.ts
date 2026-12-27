@@ -40,6 +40,15 @@ export const GROQ_TEXT_MODELS = modelList(process.env.GROQ_TEXT_MODELS, [
   'openai/gpt-oss-20b',
   'qwen/qwen3.8-27b',
 ]);
+/**
+ * El chat empieza por el modelo pequeño: responde bien a preguntas cortas y cada modelo tiene su propio cupo diario
+ * en Groq, así el grande queda para generar y ajustar rutinas. El grande va al final, solo si los otros fallan.
+ */
+export const GROQ_CHAT_MODELS = modelList(process.env.GROQ_CHAT_MODELS, [
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-120b',
+]);
 /** Solo modelos que aceptan imágenes (gpt-oss es solo texto). */
 export const GROQ_VISION_MODELS = modelList(process.env.GROQ_VISION_MODELS, ['qwen/qwen3.8-27b']);
 
@@ -152,11 +161,12 @@ async function requestGroqCompletion(
 async function requestTextWithFallback(
   messages: GroqTextMessage[],
   temperature: number,
-  deadline?: number
+  deadline?: number,
+  models: string[] = GROQ_TEXT_MODELS
 ): Promise<string | null> {
   if (!GROQ_API_KEY) return null;
   let lastError: unknown = null;
-  for (const model of GROQ_TEXT_MODELS) {
+  for (const model of models) {
     if (callTimeout(GROQ_TEXT_TIMEOUT_MS, deadline) === 0) break;
     try {
       const content = await requestGroqCompletion(messages, temperature, model, GROQ_TEXT_TIMEOUT_MS, deadline);
@@ -236,6 +246,7 @@ export async function requestGroqJsonWithVision(
   return null;
 }
 
+/** Respuesta en texto libre para el chat: usa GROQ_CHAT_MODELS (el modelo pequeño primero). */
 export async function requestGroqText(prompt: string, systemInstruction: string): Promise<string | null> {
   return requestTextWithFallback(
     [
@@ -248,6 +259,8 @@ export async function requestGroqText(prompt: string, systemInstruction: string)
         content: prompt,
       },
     ],
-    0.4
+    0.4,
+    undefined,
+    GROQ_CHAT_MODELS
   );
 }
