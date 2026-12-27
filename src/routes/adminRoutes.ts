@@ -10,6 +10,7 @@ import {
   getGrowth,
   getClientErrors,
   getAiUsage,
+  getHandsFreeUsage,
   resolveClientError,
 } from '../controllers/adminController';
 import { requireAuth, requireRole } from '../middleware/auth';
@@ -171,6 +172,24 @@ const router = Router();
  *         description: "{ days: [{ date, requests: { text, vision }, models: [...] }], alert }"
  *       400:
  *         description: days inválido
+ * /api/admin/hands-free:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Uso del modo manos libres por día (solo admin)
+ *     description: Avisos mostrados, sesiones (y cuántas desde el aviso), comandos, frases no entendidas y errores de micrófono por día, más cuántas personas lo usan y vuelven a usarlo. Solo conteos.
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 180
+ *           default: 30
+ *     responses:
+ *       200:
+ *         description: "{ days: [{ date, tipShown, sessions, fromTip, commands, unrecognized, permissionDenied, unavailable }], users: { total, returning, activeLast7Days } }"
+ *       400:
+ *         description: days inválido
  * /api/admin/client-errors:
  *   get:
  *     tags: [Admin]
@@ -213,6 +232,7 @@ router.post('/coach-requests/:requestId/reject', rejectCoachRequest);
 router.get('/growth', getGrowth);
 router.get('/client-errors', getClientErrors);
 router.get('/ai-usage', getAiUsage);
+router.get('/hands-free', getHandsFreeUsage);
 router.delete('/client-errors/:id', resolveClientError);
 
 export default router;

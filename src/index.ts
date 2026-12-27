@@ -35,6 +35,7 @@ import trialRoutes from './routes/trialRoutes';
 import sharedRoutineRoutes from './routes/sharedRoutineRoutes';
 import clientErrorRoutes from './routes/clientErrorRoutes';
 import challengeRoutes from './routes/challengeRoutes';
+import handsFreeRoutes from './routes/handsFreeRoutes';
 
 const app = express();
 // Vercel pone delante un proxy que reescribe X-Forwarded-For con la IP pública del cliente. Confiando en ese único
@@ -253,6 +254,7 @@ app.use('/api/feedback', feedbackRoutes);
 app.use('/api/trial', trialRoutes);
 app.use('/api/shared-routines', sharedRoutineRoutes);
 app.use('/api/challenge', challengeRoutes);
+app.use('/api/hands-free', handsFreeRoutes);
 app.use('/api', apiNotFound);
 
 app.use(errorHandler);

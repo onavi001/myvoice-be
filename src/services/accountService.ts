@@ -5,6 +5,7 @@ import AdminCoachRequest from '../models/AdminCoachRequest';
 import AiUsage from '../models/AiUsage';
 import AppFeedback from '../models/AppFeedback';
 import ChallengeEnrollment from '../models/ChallengeEnrollment';
+import HandsFreeUser from '../models/HandsFreeUser';
 import ChatBotUsage from '../models/ChatBotUsage';
 import StarterGraduation from '../models/StarterGraduation';
 import CoachRequest from '../models/CoachRequest';
@@ -78,6 +79,7 @@ export async function deleteAccountService(
   await AppFeedback.deleteMany({ userId });
   await ChallengeEnrollment.deleteMany({ userId });
   await ChatBotUsage.deleteMany({ userId });
+  await HandsFreeUser.deleteMany({ userId });
   await StarterGraduation.deleteMany({ userId });
   await CoachRequest.deleteMany({ $or: [{ userId }, { coachId: userId }] });
   await AdminCoachRequest.deleteMany({ userId });
