@@ -4,7 +4,7 @@ import { connectDB } from '../utils/mongodb';
 import { runDbAudit, type DbAuditIssue } from './dbAuditService';
 import { GROQ_CHAT_MODELS, GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
 import { getClientErrorHealth, type ClientErrorHealth } from './clientErrorService';
-import { getAiHealth, type AiHealth } from './aiCallStatsService';
+import { getAiHealth, getAiQuotaHealth, type AiHealth, type AiQuotaHealth } from './aiCallStatsService';
 
 export type GroqHealth = {
   ok: boolean;
@@ -90,6 +90,18 @@ export async function checkAi(): Promise<AiHealth | null> {
   }
   if (!db) return null;
   return getAiHealth();
+}
+
+/** Parte gastada hoy del cupo diario de los modelos configurados, o null si la base no está conectada. */
+export async function checkAiQuota(): Promise<AiQuotaHealth | null> {
+  let db;
+  try {
+    db = await connectedDb();
+  } catch {
+    return null;
+  }
+  if (!db) return null;
+  return getAiQuotaHealth([...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS, ...GROQ_CHAT_MODELS]);
 }
 
 /** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */

@@ -1,5 +1,5 @@
 import { Request, Response, Router } from 'express';
-import { checkAi, checkClientErrors, checkDbAudit, checkHealth } from '../services/healthService';
+import { checkAi, checkAiQuota, checkClientErrors, checkDbAudit, checkHealth } from '../services/healthService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 
 export { resetHealthCache } from '../services/healthService';
@@ -93,6 +93,30 @@ router.get('/ai', async (_req: Request, res: Response) => {
   } catch (error) {
     console.error('[health] AI check error:', error);
     return sendError(res, 503, 'No se pudo revisar la IA');
+  }
+});
+
+/**
+ * @openapi
+ * /api/health/ai-quota:
+ *   get:
+ *     tags: [App]
+ *     summary: Parte gastada hoy (UTC) del cupo diario de Groq
+ *     description: Aviso preventivo. 503 al gastar el 70 % del cupo de todos los modelos configurados, según lo último que Groq informó de cada uno; un modelo sin uso hoy cuenta con su cupo completo. Solo el porcentaje.
+ *     responses:
+ *       200:
+ *         description: "Por debajo del 70 %: { ok, usedPercent } (null sin datos de hoy)"
+ *       503:
+ *         description: Cupo casi agotado (o la base no está conectada)
+ */
+router.get('/ai-quota', async (_req: Request, res: Response) => {
+  try {
+    const quota = await checkAiQuota();
+    if (!quota) return sendError(res, 503, 'Base de datos no conectada');
+    return sendSuccess(res, quota.ok ? 200 : 503, quota.ok ? 'OK' : 'Cupo diario de IA casi agotado', quota);
+  } catch (error) {
+    console.error('[health] AI quota check error:', error);
+    return sendError(res, 503, 'No se pudo revisar el cupo de IA');
   }
 });
 

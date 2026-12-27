@@ -98,3 +98,23 @@ describe('GET /api/health/ai', () => {
     expect(body.data).toEqual({ ok: false, requests: 6, unanswered: 5 });
   });
 });
+
+describe('GET /api/health/ai-quota', () => {
+  it('200 por debajo del 70 % del cupo diario; 503 al llegar', async () => {
+    const { GROQ_CHAT_MODELS, GROQ_TEXT_MODELS, GROQ_VISION_MODELS } = await import('../services/groqService');
+    const models = [...new Set([...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS, ...GROQ_CHAT_MODELS])];
+    const quota = (remaining: number) =>
+      new Headers({ 'x-ratelimit-limit-requests': '100', 'x-ratelimit-remaining-requests': String(remaining) });
+
+    let res = await fetch(`${baseUrl}/api/health/ai-quota`);
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toEqual({ ok: true, usedPercent: null });
+
+    for (const model of models) await recordModelCall(model, 'ok', quota(20));
+    res = await fetch(`${baseUrl}/api/health/ai-quota`);
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.message).toBe('Cupo diario de IA casi agotado');
+    expect(body.data).toEqual({ ok: false, usedPercent: 80 });
+  });
+});
