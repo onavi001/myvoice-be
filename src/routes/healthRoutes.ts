@@ -1,5 +1,5 @@
 import { Request, Response, Router } from 'express';
-import { checkClientErrors, checkDbAudit, checkHealth } from '../services/healthService';
+import { checkAi, checkClientErrors, checkDbAudit, checkHealth } from '../services/healthService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 
 export { resetHealthCache } from '../services/healthService';
@@ -69,6 +69,30 @@ router.get('/client-errors', async (_req: Request, res: Response) => {
   } catch (error) {
     console.error('[health] Client errors check error:', error);
     return sendError(res, 503, 'No se pudieron revisar los errores de la app');
+  }
+});
+
+/**
+ * @openapi
+ * /api/health/ai:
+ *   get:
+ *     tags: [App]
+ *     summary: Si hoy (UTC) la IA responde
+ *     description: 503 si hoy hay al menos 5 peticiones de IA sin respuesta de ningún modelo y son al menos el 20 %. Solo conteos; el detalle por modelo y el cupo se ven en Admin.
+ *     responses:
+ *       200:
+ *         description: "La IA responde: { ok, requests, unanswered }"
+ *       503:
+ *         description: Muchas peticiones sin respuesta (o la base no está conectada)
+ */
+router.get('/ai', async (_req: Request, res: Response) => {
+  try {
+    const health = await checkAi();
+    if (!health) return sendError(res, 503, 'Base de datos no conectada');
+    return sendSuccess(res, health.ok ? 200 : 503, health.ok ? 'OK' : 'La IA no responde', health);
+  } catch (error) {
+    console.error('[health] AI check error:', error);
+    return sendError(res, 503, 'No se pudo revisar la IA');
   }
 });
 

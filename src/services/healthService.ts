@@ -4,6 +4,7 @@ import { connectDB } from '../utils/mongodb';
 import { runDbAudit, type DbAuditIssue } from './dbAuditService';
 import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
 import { getClientErrorHealth, type ClientErrorHealth } from './clientErrorService';
+import { getAiHealth, type AiHealth } from './aiCallStatsService';
 
 export type GroqHealth = {
   ok: boolean;
@@ -77,6 +78,18 @@ export async function checkClientErrors(): Promise<ClientErrorHealth | null> {
   }
   if (!db) return null;
   return getClientErrorHealth();
+}
+
+/** Si hoy la IA responde (peticiones con y sin respuesta), o null si la base no está conectada. */
+export async function checkAi(): Promise<AiHealth | null> {
+  let db;
+  try {
+    db = await connectedDb();
+  } catch {
+    return null;
+  }
+  if (!db) return null;
+  return getAiHealth();
 }
 
 /** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */

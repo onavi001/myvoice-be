@@ -12,6 +12,11 @@ import {
 } from '../services/adminService';
 import { getGrowthFunnel, GROWTH_MAX_WEEKS } from '../services/growthService';
 import { deleteClientError, listClientErrors } from '../services/clientErrorService';
+import { getAiUsageReport } from '../services/aiCallStatsService';
+
+/** Días que se pueden pedir del uso de la IA (los contadores se guardan 90). */
+export const AI_USAGE_MAX_DAYS = 90;
+const AI_USAGE_DEFAULT_DAYS = 14;
 
 // GET /api/admin/users - Listar usuarios (solo admin)
 export const listUsers = async (req: Request, res: Response) => {
@@ -147,5 +152,22 @@ export const resolveClientError = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Error marcado como resuelto', null);
   } catch (error) {
     return sendError(res, 500, 'Error al marcar como resuelto');
+  }
+};
+
+// GET /api/admin/ai-usage?days=14 - Uso de la IA por día y modelo, con el cupo de Groq (solo admin)
+export const getAiUsage = async (req: Request, res: Response) => {
+  const raw = req.query.days;
+  let days = AI_USAGE_DEFAULT_DAYS;
+  if (raw !== undefined) {
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return sendError(res, 400, 'days inválido');
+    days = Number(raw);
+    if (days < 1 || days > AI_USAGE_MAX_DAYS) return sendError(res, 400, 'days inválido');
+  }
+  try {
+    return sendSuccess(res, 200, 'Uso de la IA', await getAiUsageReport(days));
+  } catch (error) {
+    console.error('[admin] AI usage error:', error);
+    return sendError(res, 500, 'Error al obtener el uso de la IA');
   }
 };

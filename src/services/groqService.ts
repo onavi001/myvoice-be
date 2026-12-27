@@ -1,4 +1,5 @@
 import { GROQ_API_KEY, GROQ_TEXT_TIMEOUT_MS, GROQ_VISION_TIMEOUT_MS } from '../config';
+import { recordAiRequest, recordModelCall } from './aiCallStatsService';
 
 interface GroqChatResponse {
   choices?: Array<{
@@ -92,22 +93,34 @@ async function requestGroqCompletion(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const attemptTimeout = callTimeout(timeoutMs, deadline);
     if (attemptTimeout === 0) return null;
-    const response = await fetchWithTimeout(
-      'https://api.groq.com/openai/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${GROQ_API_KEY}`,
+    let response: Response;
+    try {
+      response = await fetchWithTimeout(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${GROQ_API_KEY}`,
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
-      },
-      attemptTimeout
-    );
+        attemptTimeout
+      );
+    } catch (error) {
+      // Tiempo agotado o error de red.
+      await recordModelCall(model, 'failed');
+      throw error;
+    }
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');
       console.error(`[Groq] ${model} status ${response.status}:`, errBody.slice(0, 500));
+      await recordModelCall(
+        model,
+        response.status === 429 ? 'rateLimited' : response.status === 404 ? 'notFound' : 'failed',
+        response.headers
+      );
       // 404: el modelo ya no existe; 429: se acabó su cupo (cada modelo tiene el suyo). Reintentar el mismo no
       // sirve: que se pruebe el siguiente de la lista.
       if (attempt === 1 || response.status === 404 || response.status === 429) {
@@ -116,11 +129,17 @@ async function requestGroqCompletion(
       continue;
     }
 
-    const json = (await response.json()) as GroqChatResponse;
-    const content = json?.choices?.[0]?.message?.content;
-    if (content && typeof content === 'string') {
-      return content;
+    let content: unknown;
+    try {
+      const json = (await response.json()) as GroqChatResponse;
+      content = json?.choices?.[0]?.message?.content;
+    } catch (error) {
+      await recordModelCall(model, 'failed', response.headers);
+      throw error;
     }
+    const answered = Boolean(content) && typeof content === 'string';
+    await recordModelCall(model, answered ? 'ok' : 'failed', response.headers);
+    if (answered) return content as string;
   }
 
   return null;
@@ -135,17 +154,22 @@ async function requestTextWithFallback(
   temperature: number,
   deadline?: number
 ): Promise<string | null> {
+  if (!GROQ_API_KEY) return null;
   let lastError: unknown = null;
   for (const model of GROQ_TEXT_MODELS) {
     if (callTimeout(GROQ_TEXT_TIMEOUT_MS, deadline) === 0) break;
     try {
       const content = await requestGroqCompletion(messages, temperature, model, GROQ_TEXT_TIMEOUT_MS, deadline);
-      if (content) return content;
+      if (content) {
+        await recordAiRequest('text', true);
+        return content;
+      }
     } catch (error) {
       lastError = error;
       console.error(`[Groq] Text model ${model} failed:`, error);
     }
   }
+  await recordAiRequest('text', false);
   if (lastError) throw lastError;
   return null;
 }
@@ -199,12 +223,16 @@ export async function requestGroqJsonWithVision(
     if (callTimeout(GROQ_VISION_TIMEOUT_MS, deadline) === 0) break;
     try {
       const content = await requestGroqCompletion(messages, 0.2, model, GROQ_VISION_TIMEOUT_MS, deadline);
-      if (content) return content;
+      if (content) {
+        await recordAiRequest('vision', true);
+        return content;
+      }
     } catch (error) {
       console.error(`[Groq] Vision model ${model} failed:`, error);
     }
   }
 
+  await recordAiRequest('vision', false);
   return null;
 }
 
