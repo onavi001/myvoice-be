@@ -34,6 +34,12 @@ describe('generateChatBotReply', () => {
     expect(prompt).toContain(`Contexto 3 - AI: ${'x'.repeat(MAX_HISTORY_RESPONSE_LENGTH)}\n`);
   });
 
+  it('si todos los modelos de Groq fallan responde con un aviso amable en vez de un error', async () => {
+    vi.mocked(requestGroqText).mockRejectedValue(new Error('Groq request failed with status 429'));
+    const reply = await generateChatBotReply({ userId: '000000000000000000000001', prompt: 'Hola', chatHistory: [] });
+    expect(reply).toMatch(/mucha gente/);
+  });
+
   it('mantiene completo un historial normal', async () => {
     const response = 'Plan de acción: '.padEnd(1_500, 'a');
     await generateChatBotReply({

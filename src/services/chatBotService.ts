@@ -13,6 +13,8 @@ const MAX_HISTORY_ITEMS = 3;
  */
 export const MAX_HISTORY_RESPONSE_LENGTH = 4000;
 const FALLBACK_REPLY = 'No pude generar una respuesta en este momento. Intenta de nuevo en unos segundos.';
+const BUSY_REPLY =
+  'Ahora mismo estoy atendiendo a mucha gente y no alcancé a responderte. Prueba de nuevo en un minuto; mientras, tu rutina de hoy sigue lista en la pantalla de rutina.';
 
 type ChatHistoryItem = {
   query: string;
@@ -195,6 +197,12 @@ export const generateChatBotReply = async ({
     `Historial reciente:\n${historyContext}\n\n` +
     `Contexto de rutina:\n${routineContext}`;
 
-  const groqContent = await requestGroqText(composedPrompt, CHATBOT_SYSTEM_INSTRUCTION);
-  return groqContent?.trim() || FALLBACK_REPLY;
+  try {
+    const groqContent = await requestGroqText(composedPrompt, CHATBOT_SYSTEM_INSTRUCTION);
+    return groqContent?.trim() || FALLBACK_REPLY;
+  } catch (error) {
+    // Todos los modelos fallaron (casi siempre, el cupo por minuto de Groq en horas de mucho uso).
+    console.error('[ChatBot] Groq no respondió:', error);
+    return BUSY_REPLY;
+  }
 };
