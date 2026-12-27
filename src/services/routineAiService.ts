@@ -80,7 +80,9 @@ export async function generateRoutineDraft(input: {
     generatedDays = [];
   }
 
-  if (generatedDays.length === 0) {
+  // Sin respuesta útil de la IA (cupo de Groq agotado, modelo caído): rutina base armada con reglas.
+  const aiFallback = generatedDays.length === 0;
+  if (aiFallback) {
     generatedDays = completeGeneratedDays([], dayCount, perDay, {
       goal: input.goal,
       level: input.level,
@@ -96,6 +98,7 @@ export async function generateRoutineDraft(input: {
     days: generatedDays,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    ...(aiFallback ? { aiFallback: true as const } : {}),
   };
 }
 

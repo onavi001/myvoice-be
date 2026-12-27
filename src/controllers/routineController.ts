@@ -277,6 +277,8 @@ export const generateRoutine = async (req: Request, res: Response) => {
       notes,
       ...profilePayload,
     });
+    // Si la IA no respondió, la rutina base no gasta una de sus generaciones del mes.
+    if (draft.aiFallback) (res.locals?.refundAiQuota as (() => void) | undefined)?.();
     return sendSuccess(res, 200, 'Rutina generada correctamente', draft);
   } catch (error) {
     return sendError(res, 500, 'Error al generar rutina');

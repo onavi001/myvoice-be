@@ -76,6 +76,21 @@ describe('POST /api/routines/generate-from-import', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
+  it('si la IA no responde (cupo de Groq agotado) entrega la rutina base, lo marca y no gasta la cuota', async () => {
+    vi.mocked(requestGroqJson).mockRejectedValue(new Error('Groq request failed with status 429'));
+    const res = { status: vi.fn(), json: vi.fn(), locals: { refundAiQuota: vi.fn() } };
+    res.status.mockReturnValue(res);
+    await generateRoutine(
+      { userId: 'u1', body: { name: 'Fuerza', goal: 'fuerza', level: 'intermedio', days: 3 } } as unknown as Request,
+      res as unknown as Response
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    const data = res.json.mock.calls[0][0].data;
+    expect(data.aiFallback).toBe(true);
+    expect(data.days).toHaveLength(3);
+    expect(res.locals.refundAiQuota).toHaveBeenCalledTimes(1);
+  });
+
   it('rechaza notas demasiado largas sin llamar a la IA', async () => {
     const result = await call(generateRoutineFromImportHandler, { extractedText: LONG_TEXT, notes: 'a'.repeat(1001) });
     expect(result).toEqual({ status: 400, message: 'Notas: máximo 1000 caracteres' });
