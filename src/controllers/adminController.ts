@@ -11,6 +11,7 @@ import {
   updateUserService,
 } from '../services/adminService';
 import { getGrowthFunnel, GROWTH_MAX_WEEKS } from '../services/growthService';
+import { getHandsFreeReport, HANDS_FREE_DEFAULT_DAYS, HANDS_FREE_MAX_DAYS } from '../services/handsFreeStatsService';
 import { deleteClientError, listClientErrors } from '../services/clientErrorService';
 import { getAiUsageReport } from '../services/aiCallStatsService';
 
@@ -169,5 +170,22 @@ export const getAiUsage = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('[admin] AI usage error:', error);
     return sendError(res, 500, 'Error al obtener el uso de la IA');
+  }
+};
+
+// GET /api/admin/hands-free?days=30 - Uso del modo manos libres por día y personas que lo usan (solo admin)
+export const getHandsFreeUsage = async (req: Request, res: Response) => {
+  const raw = req.query.days;
+  let days = HANDS_FREE_DEFAULT_DAYS;
+  if (raw !== undefined) {
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw)) return sendError(res, 400, 'days inválido');
+    days = Number(raw);
+    if (days < 1 || days > HANDS_FREE_MAX_DAYS) return sendError(res, 400, 'days inválido');
+  }
+  try {
+    return sendSuccess(res, 200, 'Uso del modo manos libres', await getHandsFreeReport(days));
+  } catch (error) {
+    console.error('[admin] hands-free usage error:', error);
+    return sendError(res, 500, 'Error al obtener el uso del modo manos libres');
   }
 };
