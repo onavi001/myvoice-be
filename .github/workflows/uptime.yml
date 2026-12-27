@@ -50,6 +50,7 @@ jobs:
           check "API: versión de la app" "https://myvoice-be.vercel.app/api/app/version?platform=android" 'latestVersion'
           check "Web: portada" "https://myvoice-fit.netlify.app/" 'id="root"'
           check "Web: página para buscadores" "https://myvoice-fit.netlify.app/rutina-principiantes-casa" 'Rutina para principiantes'
+          check "Web: página del reto de 30 días" "https://myvoice-fit.netlify.app/reto-30-dias-ejercicio-casa" '12 entrenos en 30 días'
           # Un error nuevo de la app (aparecido en 24 h) que ya pasó 5 veces: algo se rompió en los dispositivos.
           check "App: errores nuevos que se repiten en los dispositivos" \
             "https://myvoice-be.vercel.app/api/health/client-errors" '"message":"OK"'
