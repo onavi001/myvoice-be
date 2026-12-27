@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 import ChallengeEnrollment, { CHALLENGE_DAYS, CHALLENGE_GOAL } from '../models/ChallengeEnrollment';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
+import StarterGraduation from '../models/StarterGraduation';
 import User from '../models/Users';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,6 +39,8 @@ export type StarterFunnel = {
   returnedWeek2: number;
   /** Aceptaron subir al menos a la etapa 2. */
   leveledUp: number;
+  /** Se graduaron: eligieron el plan intermedio o personalizarlo con IA. */
+  graduated: number;
 };
 
 /**
@@ -158,8 +161,10 @@ async function getStarterFunnel(since: Date, now: Date): Promise<StarterFunnel> 
     week2Eligible: 0,
     returnedWeek2: 0,
     leveledUp: 0,
+    graduated: 0,
   };
   if (plans.length === 0) return funnel;
+  funnel.graduated = await StarterGraduation.countDocuments({ starterRoutineId: { $in: plans.map((p) => p._id) } });
 
   // userId va en el filtro para usar el índice { userId, date } de Progress.
   const sessions = await Progress.aggregate<{ _id: { routineId: Types.ObjectId }; dates: Date[] }>([
