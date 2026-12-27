@@ -1,0 +1,88 @@
+# Aviso automático si producción deja de responder (en diciembre de 2026 Groq retiró sus modelos y la IA estuvo
+# caída sin que nadie se enterara). Solo usa endpoints públicos que no escriben ni gastan IA de los usuarios.
+# Si algo falla abre un issue con la etiqueta "uptime" (GitHub avisa al dueño); cuando todo responde, lo cierra.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Simular un fallo para probar el aviso"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check production
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
+        run: |
+          : > failures.md
+          check() {
+            local name="$1" url="$2" pattern="$3" code="000"
+            for attempt in 1 2 3; do
+              code=$(curl -s -o body.txt -w '%{http_code}' --max-time 30 "$url" || true)
+              if [ "$code" = "200" ] && grep -q -- "$pattern" body.txt; then
+                echo "OK   $name"
+                return 0
+              fi
+              # Reintentos: un arranque en frío de Vercel puede fallar una vez sin que haya un problema real.
+              [ "$attempt" -lt 3 ] && sleep 20
+            done
+            echo "FAIL $name (HTTP $code)"
+            printf -- '- **%s** (`%s`): HTTP %s — `%s`\n' "$name" "$url" "$code" \
+              "$(head -c 300 body.txt | tr '\n`' '  ')" >> failures.md
+          }
+          check "API: base de datos y modelos de Groq" "https://myvoice-be.vercel.app/api/health" '"message":"OK"'
+          check "API: versión de la app" "https://myvoice-be.vercel.app/api/app/version?platform=android" 'latestVersion'
+          check "Web: portada" "https://myvoice-fit.netlify.app/" 'id="root"'
+          check "Web: página para buscadores" "https://myvoice-fit.netlify.app/rutina-principiantes-casa" 'Rutina para principiantes'
+          if [ "$SIMULATE_FAILURE" = "true" ]; then
+            printf -- '- **Prueba**: fallo simulado desde «Run workflow» (no es un problema real).\n' >> failures.md
+          fi
+
+      - name: Open, keep or close the alert issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open_issue=$(gh issue list --label uptime --state open --json number -q '.[0].number // empty')
+          if [ -s failures.md ]; then
+            if [ -n "$open_issue" ]; then
+              echo "Sigue fallando; el issue #$open_issue ya está abierto."
+            else
+              gh label create uptime --color B60205 --description "Aviso automático de producción" --force
+              {
+                echo "@onavi001 algo no responde en producción:"
+                echo
+                cat failures.md
+                echo
+                echo "Ejecución: $RUN_URL"
+                echo
+                echo "Para \`/api/health\`: \`db: false\` es MongoDB; \`groq.ok: false\` con \`missing\` dice qué modelos ya no ofrece Groq (se cambian con GROQ_TEXT_MODELS / GROQ_VISION_MODELS en Vercel)."
+                echo
+                echo "Este issue se cierra solo cuando todo vuelve a responder."
+              } > body.md
+              gh issue create --title "⚠️ Producción: algo no responde" --label uptime --body-file body.md
+            fi
+            exit 0
+          fi
+          if [ -n "$open_issue" ]; then
+            gh issue comment "$open_issue" --body "✅ Todo responde de nuevo ($RUN_URL)."
+            gh issue close "$open_issue"
+          fi
+          echo "Todo responde."
