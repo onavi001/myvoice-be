@@ -7,6 +7,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import ChallengeEnrollment from '../models/ChallengeEnrollment';
 import Progress from '../models/Progress';
+import StarterGraduation from '../models/StarterGraduation';
 import Routine from '../models/Routine';
 import User from '../models/Users';
 import { signSessionToken } from '../utils/sessionToken';
@@ -38,6 +39,7 @@ beforeEach(async () => {
     Routine.deleteMany({}),
     Progress.deleteMany({}),
     ChallengeEnrollment.deleteMany({}),
+    StarterGraduation.deleteMany({}),
   ]);
 });
 
@@ -170,7 +172,10 @@ describe('GET /api/admin/growth', () => {
     await session(fresh._id, new Date());
     // Rutina normal y plan fuera de la ventana: no cuentan.
     await Routine.create({ userId: user._id, name: 'Mía' });
-    await plan(200);
+    const old = await plan(200);
+    // Se graduó el constante; la graduación de un plan fuera de la ventana no cuenta.
+    await StarterGraduation.create({ userId: user._id, starterRoutineId: loyal._id, mode: 'standard' });
+    await StarterGraduation.create({ userId: user._id, starterRoutineId: old._id, mode: 'ai' });
 
     const res = await get('/api/admin/growth?weeks=8', signSessionToken(admin));
     const { data } = await res.json();
@@ -181,6 +186,7 @@ describe('GET /api/admin/growth', () => {
       week2Eligible: 3,
       returnedWeek2: 1,
       leveledUp: 1,
+      graduated: 1,
     });
   });
 

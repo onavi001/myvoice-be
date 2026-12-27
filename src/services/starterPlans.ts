@@ -330,6 +330,97 @@ const LOW_IMPACT_HOME_SQUAT = move(
   'Siéntate despacio en una silla y levántate sin impulso, empujando con los talones.'
 );
 
+/**
+ * Plan intermedio (graduación): variantes más difíciles de los básicos. Lo que no aparece aquí se mantiene; con
+ * obesidad se usan las del plan de inicio (bajo impacto).
+ */
+const HARDER: Partial<Record<Slot, Partial<Record<RoutineEquipment, Move>>>> = {
+  squat: {
+    gym: move(
+      'Sentadilla con barra',
+      ['Piernas', 'Glúteos'],
+      'Barra sobre la parte alta de la espalda: baja con el pecho alto hasta que los muslos queden paralelos al suelo.'
+    ),
+    pesas: move(
+      'Sentadilla búlgara con mancuernas',
+      ['Piernas', 'Glúteos'],
+      'Pie de atrás sobre una silla o banco: baja la rodilla de atrás hacia el suelo con el torso recto. Cuenta cada pierna.'
+    ),
+    casa: move(
+      'Sentadilla búlgara',
+      ['Piernas', 'Glúteos'],
+      'Pie de atrás sobre una silla: baja la rodilla de atrás hacia el suelo con el torso recto. Cuenta cada pierna.'
+    ),
+  },
+  hinge: {
+    gym: move(
+      'Peso muerto rumano con barra',
+      ['Isquiotibiales', 'Glúteos'],
+      'Barra pegada a las piernas: lleva la cadera hacia atrás con la espalda recta hasta media espinilla.'
+    ),
+    casa: move(
+      'Peso muerto a una pierna',
+      ['Isquiotibiales', 'Glúteos'],
+      'De pie sobre una pierna, inclínate con la espalda recta llevando la otra hacia atrás. Apóyate en una pared si lo necesitas.'
+    ),
+  },
+  glute: {
+    casa: move(
+      'Puente de glúteo a una pierna',
+      ['Glúteos'],
+      'Boca arriba con una pierna estirada: sube la cadera empujando con el otro talón y aguanta un segundo. Cuenta cada lado.'
+    ),
+  },
+  lunge: {
+    gym: move(
+      'Zancada caminando con mancuernas',
+      ['Piernas', 'Glúteos'],
+      'Pasos largos hacia delante bajando la rodilla de atrás casi al suelo; el torso recto.'
+    ),
+    pesas: move(
+      'Zancada caminando con mancuernas',
+      ['Piernas', 'Glúteos'],
+      'Pasos largos hacia delante bajando la rodilla de atrás casi al suelo; el torso recto.'
+    ),
+    casa: move(
+      'Zancada atrás con mochila',
+      ['Piernas', 'Glúteos'],
+      'Con la mochila cargada en la espalda, da un paso largo hacia atrás y baja la rodilla casi al suelo.'
+    ),
+  },
+  pushH: {
+    gym: move(
+      'Press de banca con mancuernas',
+      ['Pecho', 'Tríceps'],
+      'En un banco plano, baja las mancuernas a los lados del pecho y empuja sin chocarlas arriba.'
+    ),
+    casa: move(
+      'Flexiones',
+      ['Pecho', 'Tríceps'],
+      'Manos bajo los hombros y cuerpo recto: baja el pecho casi al suelo. Si no llegas, apoya las rodillas en las últimas.'
+    ),
+  },
+  pushV: {
+    casa: move(
+      'Flexiones pica',
+      ['Hombros', 'Tríceps'],
+      'Manos y pies en el suelo con la cadera alta: dobla los codos acercando la cabeza al suelo.'
+    ),
+  },
+  pullV: {
+    gym: move(
+      'Dominadas asistidas en máquina',
+      ['Espalda', 'Bíceps'],
+      'Elige el contrapeso que te deje hacer las repeticiones con buena técnica: sube el pecho hacia la barra.'
+    ),
+    casa: move(
+      'Superman en W con pausa',
+      ['Espalda'],
+      'Boca abajo: lleva los codos hacia las costillas formando una W, aprieta la espalda 2 segundos y baja.'
+    ),
+  },
+};
+
 const CARDIO: Record<RoutineEquipment, Move> & { jumping: Move } = {
   gym: move('Bicicleta estática', ['Cardio'], 'Ritmo en el que puedas hablar con frases cortas.', true),
   pesas: move(
@@ -429,6 +520,24 @@ function exercisesPerSession(sessionDurationMin: number): number {
 
 type Scheme = { sets: number; reps: number; rest: string };
 
+type Tier = 'starter' | 'intermediate';
+
+/** Plan intermedio: una serie más en los básicos y en los accesorios, planchas más largas. */
+function intermediateScheme(goal: RoutineGoal, kind: Kind, slot: Slot, equipment: RoutineEquipment): Scheme {
+  if (slot === 'plank') return { sets: 3, reps: goal === 'resistencia' ? 45 : 40, rest: '45' };
+  if (slot === 'deadbug') return { sets: 3, reps: 10, rest: '45' };
+  if (slot === 'calves') return { sets: 4, reps: 15, rest: '45' };
+  if (kind === 'accessory') {
+    if (goal === 'fuerza') return { sets: 3, reps: 10, rest: '60' };
+    if (goal === 'resistencia') return { sets: 3, reps: 15, rest: '45' };
+    return { sets: 3, reps: 12, rest: '60' };
+  }
+  const bodyweightBonus = equipment === 'casa' ? 2 : 0;
+  if (goal === 'fuerza') return { sets: 4, reps: 6 + bodyweightBonus, rest: '150' };
+  if (goal === 'resistencia') return { sets: 4, reps: 15, rest: '45' };
+  return { sets: 4, reps: 10 + bodyweightBonus, rest: '90' };
+}
+
 function schemeFor(goal: RoutineGoal, kind: Kind, slot: Slot, equipment: RoutineEquipment): Scheme {
   if (slot === 'plank') return { sets: 3, reps: goal === 'resistencia' ? 30 : 20, rest: '45' };
   if (slot === 'deadbug') return { sets: 3, reps: 8, rest: '45' };
@@ -503,6 +612,10 @@ const BEGINNER_GUIDE =
   'Plan de inicio. Las primeras dos semanas usa un peso con el que te sobren 2 o 3 repeticiones y cuida la técnica. ' +
   'Cuando completes todas las series con facilidad, la app te sugerirá subir.';
 
+const INTERMEDIATE_GUIDE =
+  'Plan intermedio. Ya dominas la técnica: usa un peso con el que las dos últimas repeticiones cuesten. ' +
+  'Cuando completes todas las series con buena técnica, sube un poco el peso o la dificultad.';
+
 const DAY_SUMMARY: Record<DayTemplate['kind'], string> = {
   full: 'Cuerpo completo: un ejercicio por grupo grande para practicar los movimientos básicos varias veces por semana.',
   lower: 'Piernas y glúteo, más core.',
@@ -515,8 +628,16 @@ const FOCUS_NOTE: Record<StarterFocus, string> = {
   tren_superior: ' Con más trabajo de tren superior, como pediste.',
 };
 
-function strengthDay(template: DayTemplate, input: StarterPlanInput, lowImpact: boolean, jumpsOk: boolean) {
-  const perSession = exercisesPerSession(input.sessionDurationMin);
+function strengthDay(
+  template: DayTemplate,
+  input: StarterPlanInput,
+  lowImpact: boolean,
+  jumpsOk: boolean,
+  tier: Tier = 'starter'
+) {
+  const base = exercisesPerSession(input.sessionDurationMin);
+  // El plan intermedio suma un ejercicio por sesión, con tope en los 6 de cada plantilla.
+  const perSession = tier === 'intermediate' ? Math.min(6, base + 1) : base;
   const withCardio = input.goal === 'resistencia';
   const slots = template.slots.slice(0, withCardio ? perSession - 1 : perSession);
 
@@ -524,7 +645,12 @@ function strengthDay(template: DayTemplate, input: StarterPlanInput, lowImpact: 
     const { kind } = MOVES[slot];
     let m = MOVES[slot][input.equipment];
     if (lowImpact) m = (slot === 'squat' && input.equipment === 'casa' ? LOW_IMPACT_HOME_SQUAT : LOW_IMPACT[slot]) ?? m;
-    return { order: KIND_ORDER[kind], exercise: toExercise(m, schemeFor(input.goal, kind, slot, input.equipment)) };
+    else if (tier === 'intermediate') m = HARDER[slot]?.[input.equipment] ?? m;
+    const scheme =
+      tier === 'intermediate'
+        ? intermediateScheme(input.goal, kind, slot, input.equipment)
+        : schemeFor(input.goal, kind, slot, input.equipment);
+    return { order: KIND_ORDER[kind], exercise: toExercise(m, scheme) };
   });
 
   if (withCardio) {
@@ -545,9 +671,9 @@ function strengthDay(template: DayTemplate, input: StarterPlanInput, lowImpact: 
   return {
     _id: newId(),
     dayName: template.name,
-    explanation: `${DAY_SUMMARY[template.kind]}${FOCUS_NOTE[input.focus]} ${BEGINNER_GUIDE}${
-      lowImpact ? ' Ejercicios de bajo impacto, sin saltos.' : ''
-    }`,
+    explanation: `${DAY_SUMMARY[template.kind]}${FOCUS_NOTE[input.focus]} ${
+      tier === 'intermediate' ? INTERMEDIATE_GUIDE : BEGINNER_GUIDE
+    }${lowImpact ? ' Ejercicios de bajo impacto, sin saltos.' : ''}`,
     warmupOptions: [...WARMUP[input.equipment]],
     musclesWorked: [...new Set(exercises.flatMap((exercise) => exercise.muscleGroup))],
     exercises,
@@ -591,8 +717,7 @@ function activeDay(input: StarterPlanInput) {
   };
 }
 
-/** La rutina completa del plan de inicio, con la misma forma que el borrador que genera la IA. */
-export function buildStarterRoutine(input: StarterPlanInput) {
+function buildRoutine(input: StarterPlanInput, tier: Tier, name: string) {
   const bmiCategory = getBmiCategory(computeBmi(input.heightCm, input.weightKg));
   const lowImpact = bmiCategory === 'obesidad';
   const jumpsOk = bmiCategory === 'normal' || bmiCategory === 'bajo_peso';
@@ -600,11 +725,70 @@ export function buildStarterRoutine(input: StarterPlanInput) {
   const now = new Date().toISOString();
   return {
     _id: newId(),
-    name: `${input.name} (${input.goal})`,
+    name,
     days: weekTemplates(days, input.focus).map((template) =>
-      template ? strengthDay(template, input, lowImpact, jumpsOk) : activeDay(input)
+      template ? strengthDay(template, input, lowImpact, jumpsOk, tier) : activeDay(input)
     ),
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/** La rutina completa del plan de inicio, con la misma forma que el borrador que genera la IA. */
+export function buildStarterRoutine(input: StarterPlanInput) {
+  return buildRoutine(input, 'starter', `${input.name} (${input.goal})`);
+}
+
+/**
+ * «Plan intermedio» para quien se gradúa del plan de inicio: mismos días y enfoque, variantes más difíciles de los
+ * básicos y más volumen. Sin IA, al instante.
+ */
+export function buildIntermediateRoutine(input: StarterPlanInput) {
+  return buildRoutine(input, 'intermediate', `Plan intermedio (${input.goal})`);
+}
+
+export type InferredStarterInput = Pick<
+  StarterPlanInput,
+  'goal' | 'days' | 'equipment' | 'focus' | 'sessionDurationMin'
+>;
+
+type SavedRoutineShape = { name: string; days: Array<{ dayName: string; exercises: Array<{ name: string }> }> };
+
+const EQUIPMENTS: RoutineEquipment[] = ['casa', 'pesas', 'gym'];
+
+/** Qué lugares usan un ejercicio con ese nombre (los nombres salen de las tablas de este archivo). */
+function equipmentsFor(name: string): RoutineEquipment[] {
+  if (name === LOW_IMPACT_HOME_SQUAT.name) return ['casa'];
+  if (name === 'Caminata en caminadora') return ['gym'];
+  return EQUIPMENTS.filter(
+    (equipment) => Object.values(MOVES).some((slot) => slot[equipment].name === name) || CARDIO[equipment].name === name
+  );
+}
+
+/**
+ * Las respuestas con las que se armó un plan de inicio guardado: objetivo (va en el nombre), días, lugar, enfoque
+ * y duración. Así la graduación no tiene que volver a preguntar. Con una rutina editada a mano da valores razonables.
+ */
+export function inferStarterInput(routine: SavedRoutineShape): InferredStarterInput {
+  const goalMatch = /\((fuerza|hipertrofia|resistencia)\)\s*$/.exec(routine.name);
+  const goal = (goalMatch?.[1] as RoutineGoal | undefined) ?? 'hipertrofia';
+
+  const votes: Record<RoutineEquipment, number> = { casa: 0, pesas: 0, gym: 0 };
+  for (const day of routine.days) {
+    for (const exercise of day.exercises) for (const equipment of equipmentsFor(exercise.name)) votes[equipment] += 1;
+  }
+  const equipment = EQUIPMENTS.reduce((best, candidate) => (votes[candidate] > votes[best] ? candidate : best), 'casa');
+
+  const dayNames = routine.days.map((day) => day.dayName);
+  const focus: StarterFocus = dayNames.some((name) => name.startsWith('Pierna y glúteo'))
+    ? 'pierna_gluteo'
+    : dayNames.some((name) => name.startsWith('Tren superior y pierna'))
+      ? 'tren_superior'
+      : 'equilibrado';
+
+  const strengthCounts = routine.days.filter((day) => day.dayName !== ACTIVE_DAY).map((day) => day.exercises.length);
+  const perSession = strengthCounts.length > 0 ? Math.max(...strengthCounts) : 4;
+  const sessionDurationMin = perSession <= 4 ? 30 : perSession === 5 ? 45 : 60;
+
+  return { goal, days: Math.min(7, Math.max(1, routine.days.length)), equipment, focus, sessionDurationMin };
 }

@@ -14,6 +14,7 @@ import {
 import { requireAuth } from '../middleware/auth';
 import { requireAiQuota } from '../middleware/aiQuota';
 import { createShareLink, deleteShareLink } from '../controllers/shareController';
+import { graduateRoutine } from '../controllers/graduationController';
 
 const router = Router();
 router.use(requireAuth);
@@ -224,6 +225,43 @@ router.post('/session-plan', getSessionExercisePlan);
  *       403:
  *         description: La rutina no es tuya
  */
+/**
+ * @openapi
+ * /api/routines/{routineId}/graduate:
+ *   post:
+ *     tags: [Routines]
+ *     summary: Graduarse del plan de inicio
+ *     description: >
+ *       standard crea al instante un «Plan intermedio» (sin IA) con los mismos días, lugar y enfoque, variantes más
+ *       difíciles y más volumen; el plan de inicio se conserva. ai solo registra la elección (la rutina la crea la IA
+ *       desde la app). Solo para planes de inicio propios.
+ *     parameters:
+ *       - in: path
+ *         name: routineId
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [mode]
+ *             properties:
+ *               mode: { type: string, enum: [standard, ai] }
+ *     responses:
+ *       201:
+ *         description: "Plan intermedio creado: { routine }"
+ *       200:
+ *         description: "Graduación con IA registrada: { routine: null }"
+ *       400:
+ *         description: Id o modo inválido, no es un plan de inicio, o tope de rutinas
+ *       403:
+ *         description: La rutina es de otra persona
+ *       404:
+ *         description: Rutina no encontrada
+ */
+router.post('/:routineId/graduate', graduateRoutine);
 router.post('/:routineId/share', createShareLink);
 router.delete('/:routineId/share', deleteShareLink);
 router.get('/:routineId', getRoutine);

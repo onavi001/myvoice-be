@@ -1,6 +1,12 @@
 // "Plan de inicio": rutinas probadas para quien empieza, al instante y sin IA.
 import { describe, expect, it } from 'vitest';
-import { buildStarterRoutine, shouldUseStarterPlan, type StarterPlanInput } from './starterPlans';
+import {
+  buildIntermediateRoutine,
+  buildStarterRoutine,
+  inferStarterInput,
+  shouldUseStarterPlan,
+  type StarterPlanInput,
+} from './starterPlans';
 
 const base: StarterPlanInput = {
   name: 'Mi rutina',
@@ -162,5 +168,74 @@ describe('buildStarterRoutine', () => {
         .days.flatMap((day) => day.exercises)
         .map((exercise) => exercise.name);
     expect(names()).toEqual(names());
+  });
+});
+
+describe('buildIntermediateRoutine (graduación)', () => {
+  const names = (routine: ReturnType<typeof buildIntermediateRoutine>) =>
+    routine.days.flatMap((day) => day.exercises.map((exercise) => exercise.name));
+
+  it('mantiene los días y el enfoque, con variantes más difíciles en los básicos', () => {
+    const input = { ...base, equipment: 'casa' as const };
+    const starter = buildStarterRoutine(input);
+    const next = buildIntermediateRoutine(input);
+
+    expect(next.days.map((day) => day.dayName)).toEqual(starter.days.map((day) => day.dayName));
+    expect(names(next)).toContain('Flexiones');
+    expect(names(next)).toContain('Sentadilla búlgara');
+    expect(names(next)).not.toContain('Flexiones inclinadas');
+  });
+
+  it('sube el volumen: 4 series en los básicos y un ejercicio más por sesión (con tope de 6)', () => {
+    const starter = buildStarterRoutine({ ...base, sessionDurationMin: 45 });
+    const next = buildIntermediateRoutine({ ...base, sessionDurationMin: 45 });
+    expect(next.days[0].exercises).toHaveLength(starter.days[0].exercises.length + 1);
+    expect(next.days[0].exercises[0].sets).toBe(4);
+    expect(buildIntermediateRoutine({ ...base, sessionDurationMin: 60 }).days[0].exercises).toHaveLength(6);
+  });
+
+  it('se llama «Plan intermedio» y explica cómo progresar', () => {
+    const next = buildIntermediateRoutine(base);
+    expect(next.name).toBe('Plan intermedio (hipertrofia)');
+    expect(next.days[0].explanation).toContain('Plan intermedio');
+    expect(next.days[0].explanation).not.toContain('Plan de inicio');
+  });
+
+  it('con obesidad sigue usando variantes de bajo impacto', () => {
+    const next = buildIntermediateRoutine({ ...base, equipment: 'casa', heightCm: 165, weightKg: 110 });
+    expect(names(next)).not.toContain('Sentadilla búlgara');
+    expect(names(next)).not.toContain('Jumping jacks');
+  });
+});
+
+describe('inferStarterInput', () => {
+  const cases: Partial<StarterPlanInput>[] = [
+    {},
+    { equipment: 'casa', focus: 'pierna_gluteo', sessionDurationMin: 30 },
+    { equipment: 'pesas', focus: 'tren_superior', days: 4, goal: 'fuerza' },
+    { equipment: 'gym', focus: 'pierna_gluteo', days: 5, goal: 'resistencia', sessionDurationMin: 60 },
+    { equipment: 'casa', focus: 'equilibrado', days: 2, sessionDurationMin: 60 },
+  ];
+
+  it.each(cases)('recupera las respuestas del plan de inicio guardado %o', (overrides) => {
+    const input = { ...base, ...overrides };
+    const saved = buildStarterRoutine(input);
+
+    expect(inferStarterInput(saved)).toEqual({
+      goal: input.goal,
+      days: input.days,
+      equipment: input.equipment,
+      focus: input.focus,
+      sessionDurationMin: input.sessionDurationMin,
+    });
+  });
+
+  it('con una rutina editada a mano usa valores razonables', () => {
+    expect(
+      inferStarterInput({
+        name: 'Lo mío',
+        days: [{ dayName: 'Lunes', exercises: [{ name: 'Algo raro' }] }],
+      })
+    ).toEqual({ goal: 'hipertrofia', days: 1, equipment: 'casa', focus: 'equilibrado', sessionDurationMin: 30 });
   });
 });

@@ -283,7 +283,7 @@ export async function updateRoutineWithRelations(input: {
   return routine;
 }
 
-async function populateRoutineById(routineId: string) {
+export async function populateRoutineById(routineId: string) {
   await restoreExpiredAdjustments();
   return Routine.findById(routineId).populate({
     path: 'days',
