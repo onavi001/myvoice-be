@@ -23,13 +23,24 @@ export function resetHealthCache() {
   groqCache = null;
 }
 
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), CHECK_TIMEOUT_MS);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+const CONNECTING = 2;
+
 async function checkDb(): Promise<boolean> {
-  if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) return false;
   try {
-    await Promise.race([
-      mongoose.connection.db.admin().ping(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), CHECK_TIMEOUT_MS)),
-    ]);
+    // En un arranque en frío de Vercel la conexión se abre al cargar el módulo y puede no haber terminado: se
+    // espera, como hacen las demás rutas (Mongoose deja sus consultas en cola hasta que conecta).
+    if (mongoose.connection.readyState === CONNECTING) await withTimeout(mongoose.connection.asPromise());
+    const db = mongoose.connection.db;
+    if (mongoose.connection.readyState !== 1 || !db) return false;
+    await withTimeout(db.admin().ping());
     return true;
   } catch {
     return false;

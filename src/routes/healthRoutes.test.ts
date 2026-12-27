@@ -86,6 +86,19 @@ describe('GET /api/health', () => {
     expect(groqCalls).toHaveLength(1);
   });
 
+  it('en un arranque en frío espera a que termine de conectar la base en vez de dar un falso fallo', async () => {
+    groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
+    await mongoose.disconnect();
+    const connecting = mongoose.connect(mongo.getUri());
+    try {
+      const { status, body } = await get();
+      expect(body.data.db).toBe(true);
+      expect(status).toBe(200);
+    } finally {
+      await connecting;
+    }
+  });
+
   it('503 si la base de datos no está conectada', async () => {
     groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
     await mongoose.disconnect();
