@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { GROQ_API_KEY } from '../config';
+import { runDbAudit, type DbAuditIssue } from './dbAuditService';
 import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
 
 export type GroqHealth = {
@@ -18,9 +19,22 @@ const CHECK_TIMEOUT_MS = 5000;
 
 let groqCache: { at: number; value: GroqHealth } | null = null;
 
+const AUDIT_CACHE_MS = 6 * 60 * 60 * 1000;
+
+export type PublicDbAudit = {
+  ok: boolean;
+  checkedAt: string;
+  issueCount: number;
+  /** Sin detalles ni conteos: es un endpoint público. El informe completo va a los logs de Vercel. */
+  issues: Array<Pick<DbAuditIssue, 'type' | 'collection'>>;
+};
+
+let auditCache: { at: number; value: PublicDbAudit } | null = null;
+
 /** Solo para tests. */
 export function resetHealthCache() {
   groqCache = null;
+  auditCache = null;
 }
 
 function withTimeout<T>(promise: Promise<T>): Promise<T> {
@@ -33,18 +47,46 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
 
 const CONNECTING = 2;
 
+/** La conexión lista, o null. En un arranque en frío espera a que termine de abrirse. */
+async function connectedDb() {
+  // En un arranque en frío de Vercel la conexión se abre al cargar el módulo y puede no haber terminado: se
+  // espera, como hacen las demás rutas (Mongoose deja sus consultas en cola hasta que conecta).
+  if (mongoose.connection.readyState === CONNECTING) await withTimeout(mongoose.connection.asPromise());
+  const db = mongoose.connection.db;
+  return mongoose.connection.readyState === 1 && db ? db : null;
+}
+
 async function checkDb(): Promise<boolean> {
   try {
-    // En un arranque en frío de Vercel la conexión se abre al cargar el módulo y puede no haber terminado: se
-    // espera, como hacen las demás rutas (Mongoose deja sus consultas en cola hasta que conecta).
-    if (mongoose.connection.readyState === CONNECTING) await withTimeout(mongoose.connection.asPromise());
-    const db = mongoose.connection.db;
-    if (mongoose.connection.readyState !== 1 || !db) return false;
+    const db = await connectedDb();
+    if (!db) return false;
     await withTimeout(db.admin().ping());
     return true;
   } catch {
     return false;
   }
+}
+
+/** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */
+export async function checkDbAudit(): Promise<PublicDbAudit | null> {
+  if (auditCache && Date.now() - auditCache.at < AUDIT_CACHE_MS) return auditCache.value;
+  let db;
+  try {
+    db = await connectedDb();
+  } catch {
+    return null;
+  }
+  if (!db) return null;
+  const report = await runDbAudit(db);
+  if (!report.ok) console.error('[health] DB audit issues:', JSON.stringify(report.issues));
+  const value: PublicDbAudit = {
+    ok: report.ok,
+    checkedAt: report.checkedAt,
+    issueCount: report.issueCount,
+    issues: report.issues.map(({ type, collection }) => ({ type, collection })),
+  };
+  auditCache = { at: Date.now(), value };
+  return value;
 }
 
 /**

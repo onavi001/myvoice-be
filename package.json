@@ -10,7 +10,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.js\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.js\"",
     "start": "node dist/index.js",
-    "db:health-check": "node scripts/db-health-check.js"
+    "db:health-check": "ts-node --transpile-only scripts/db-health-check.ts"
   },
   "engines": {
     "node": ">=20.19.0"
