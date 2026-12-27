@@ -4,6 +4,7 @@ import { GOOGLE_CLIENT_IDS } from '../config';
 import AdminCoachRequest from '../models/AdminCoachRequest';
 import AiUsage from '../models/AiUsage';
 import AppFeedback from '../models/AppFeedback';
+import ChallengeEnrollment from '../models/ChallengeEnrollment';
 import CoachRequest from '../models/CoachRequest';
 import Day from '../models/Day';
 import Exercise from '../models/Exercise';
@@ -73,6 +74,7 @@ export async function deleteAccountService(
   await Progress.deleteMany({ userId });
   await AiUsage.deleteMany({ userId });
   await AppFeedback.deleteMany({ userId });
+  await ChallengeEnrollment.deleteMany({ userId });
   await CoachRequest.deleteMany({ $or: [{ userId }, { coachId: userId }] });
   await AdminCoachRequest.deleteMany({ userId });
   // La cuenta va al final: si algo falla antes, se puede reintentar con la misma sesión.

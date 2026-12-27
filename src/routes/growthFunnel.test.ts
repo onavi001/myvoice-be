@@ -5,6 +5,7 @@ import type { Server } from 'http';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import ChallengeEnrollment from '../models/ChallengeEnrollment';
 import Progress from '../models/Progress';
 import Routine from '../models/Routine';
 import User from '../models/Users';
@@ -32,7 +33,12 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([User.deleteMany({}), Routine.deleteMany({}), Progress.deleteMany({})]);
+  await Promise.all([
+    User.deleteMany({}),
+    Routine.deleteMany({}),
+    Progress.deleteMany({}),
+    ChallengeEnrollment.deleteMany({}),
+  ]);
 });
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -175,6 +181,48 @@ describe('GET /api/admin/growth', () => {
       week2Eligible: 3,
       returnedWeek2: 1,
       leveledUp: 1,
+    });
+  });
+
+  it('cuenta el embudo del reto de 30 días: días entrenados dentro de los 30 días desde que se apuntó', async () => {
+    const admin = await createUser('admin', 400);
+    const join = async (daysAgo: number) => {
+      const user = await createUser('user', 60);
+      const enrollment = await ChallengeEnrollment.create({
+        userId: user._id,
+        startedAt: new Date(Date.now() - daysAgo * DAY),
+      });
+      return { user, start: enrollment.startedAt.getTime() };
+    };
+    const trainOn = async (userId: mongoose.Types.ObjectId, start: number, dayOffsets: number[]) => {
+      for (const offset of dayOffsets) await train(userId, new Date(start + offset * DAY + 60 * 60 * 1000));
+    };
+
+    // Se apuntó y no entrenó.
+    await join(40);
+    // Llegó a la mitad (6 días) pero no terminó; dos ejercicios el mismo día cuentan una vez.
+    const half = await join(40);
+    await trainOn(half.user._id, half.start, [0, 0, 2, 4, 6, 8, 10]);
+    // Completó: 12 días distintos dentro de los 30; lo que entrenó después no cuenta.
+    const done = await join(35);
+    await trainOn(done.user._id, done.start, [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 31, 32]);
+    // Entrenó 12 días, pero 2 fueron después del día 30: no completó.
+    const late = await join(45);
+    await trainOn(late.user._id, late.start, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 31, 33]);
+    // En curso: aún no han pasado los 30 días.
+    const ongoing = await join(5);
+    await trainOn(ongoing.user._id, ongoing.start, [1]);
+    // Fuera de la ventana de 8 semanas: no cuenta.
+    await join(120);
+
+    const res = await get('/api/admin/growth?weeks=8', signSessionToken(admin));
+    const { data } = await res.json();
+    expect(data.challenge).toEqual({
+      joined: 5,
+      trained: 4,
+      halfway: 3,
+      completed: 1,
+      ended: 4,
     });
   });
 
