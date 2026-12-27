@@ -9,6 +9,7 @@ import {
   rejectCoachRequest,
   getGrowth,
   getClientErrors,
+  getAiUsage,
   resolveClientError,
 } from '../controllers/adminController';
 import { requireAuth, requireRole } from '../middleware/auth';
@@ -152,6 +153,24 @@ const router = Router();
  *         description: Cohortes semanales, totales y personas activas en los últimos 7 días
  *       400:
  *         description: weeks inválido
+ * /api/admin/ai-usage:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Uso de la IA por día y modelo (solo admin)
+ *     description: Llamadas a cada modelo de Groq (respuestas, cupo agotado, modelo retirado, otros fallos), el cupo diario que quedaba según Groq y las peticiones que se quedaron sin respuesta. Sin datos de usuarios.
+ *     parameters:
+ *       - in: query
+ *         name: days
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 90
+ *           default: 14
+ *     responses:
+ *       200:
+ *         description: "{ days: [{ date, requests: { text, vision }, models: [...] }], alert }"
+ *       400:
+ *         description: days inválido
  * /api/admin/client-errors:
  *   get:
  *     tags: [Admin]
@@ -193,6 +212,7 @@ router.post('/coach-requests/:requestId/approve', approveCoachRequest);
 router.post('/coach-requests/:requestId/reject', rejectCoachRequest);
 router.get('/growth', getGrowth);
 router.get('/client-errors', getClientErrors);
+router.get('/ai-usage', getAiUsage);
 router.delete('/client-errors/:id', resolveClientError);
 
 export default router;
