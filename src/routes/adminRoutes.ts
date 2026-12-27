@@ -8,6 +8,8 @@ import {
   approveCoachRequest,
   rejectCoachRequest,
   getGrowth,
+  getClientErrors,
+  resolveClientError,
 } from '../controllers/adminController';
 import { requireAuth, requireRole } from '../middleware/auth';
 
@@ -150,6 +152,32 @@ const router = Router();
  *         description: Cohortes semanales, totales y personas activas en los últimos 7 días
  *       400:
  *         description: weeks inválido
+ * /api/admin/client-errors:
+ *   get:
+ *     tags: [Admin]
+ *     summary: Errores de la app en los dispositivos de los usuarios (solo admin)
+ *     description: Agrupados y sin datos personales; los 100 más recientes primero.
+ *     responses:
+ *       200:
+ *         description: "{ errors: [{ _id, message, source, stack, page, platform, appVersion, count, firstSeen, lastSeen }] }"
+ * /api/admin/client-errors/{id}:
+ *   delete:
+ *     tags: [Admin]
+ *     summary: Marcar un error como resuelto (solo admin)
+ *     description: Borra el grupo; si vuelve a pasar, aparece como error nuevo.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Borrado
+ *       400:
+ *         description: Id inválido
+ *       404:
+ *         description: No existe
  */
 
 /** Usuario autenticado: ver y enviar solicitud para ser coach */
@@ -164,5 +192,7 @@ router.get('/coach-requests', listCoachRequests);
 router.post('/coach-requests/:requestId/approve', approveCoachRequest);
 router.post('/coach-requests/:requestId/reject', rejectCoachRequest);
 router.get('/growth', getGrowth);
+router.get('/client-errors', getClientErrors);
+router.delete('/client-errors/:id', resolveClientError);
 
 export default router;
