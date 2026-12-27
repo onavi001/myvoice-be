@@ -33,6 +33,7 @@ import { applySecurityHeaders } from './middleware/securityHeaders';
 import cspReportRoutes from './routes/cspReportRoutes';
 import trialRoutes from './routes/trialRoutes';
 import sharedRoutineRoutes from './routes/sharedRoutineRoutes';
+import clientErrorRoutes from './routes/clientErrorRoutes';
 
 const app = express();
 // Vercel pone delante un proxy que reescribe X-Forwarded-For con la IP pública del cliente. Confiando en ese único
@@ -84,6 +85,15 @@ const signupLimiter = rateLimit({
 const cspReportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Demasiados informes', data: null, error: 'RATE_LIMIT_EXCEEDED' },
+});
+
+// Errores de la app: mismo criterio. Una pantalla que falla en bucle no debe gastar el límite de la API.
+const clientErrorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Demasiados informes', data: null, error: 'RATE_LIMIT_EXCEEDED' },
@@ -218,6 +228,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { explorer: t
 app.use(cors(createCorsOptions()));
 app.use(express.json({ limit: '10mb' }));
 app.use('/api/csp-report', cspReportLimiter, cspReportRoutes);
+app.use('/api/client-errors', clientErrorLimiter, clientErrorRoutes);
 app.use('/api', apiLimiter);
 
 app.post('/api/users', signupLimiter);

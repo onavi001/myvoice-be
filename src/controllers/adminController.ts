@@ -11,6 +11,7 @@ import {
   updateUserService,
 } from '../services/adminService';
 import { getGrowthFunnel, GROWTH_MAX_WEEKS } from '../services/growthService';
+import { deleteClientError, listClientErrors } from '../services/clientErrorService';
 
 // GET /api/admin/users - Listar usuarios (solo admin)
 export const listUsers = async (req: Request, res: Response) => {
@@ -123,5 +124,28 @@ export const getGrowth = async (req: Request, res: Response) => {
     return sendSuccess(res, 200, 'Embudo obtenido correctamente', data);
   } catch (error) {
     return sendError(res, 500, 'Error al obtener el embudo');
+  }
+};
+
+// GET /api/admin/client-errors - Errores de la app en los dispositivos, los más recientes primero (solo admin)
+export const getClientErrors = async (_req: Request, res: Response) => {
+  try {
+    const errors = await listClientErrors();
+    return sendSuccess(res, 200, 'Errores obtenidos correctamente', { errors });
+  } catch (error) {
+    return sendError(res, 500, 'Error al obtener los errores de la app');
+  }
+};
+
+// DELETE /api/admin/client-errors/:id - Marcar como resuelto (si vuelve a pasar, aparece como nuevo)
+export const resolveClientError = async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!isObjectIdString(id)) return sendError(res, 400, 'Id inválido');
+  try {
+    const deleted = await deleteClientError(id);
+    if (!deleted) return sendError(res, 404, 'Error no encontrado');
+    return sendSuccess(res, 200, 'Error marcado como resuelto', null);
+  } catch (error) {
+    return sendError(res, 500, 'Error al marcar como resuelto');
   }
 };

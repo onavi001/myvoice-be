@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { GROQ_API_KEY } from '../config';
 import { runDbAudit, type DbAuditIssue } from './dbAuditService';
 import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
+import { getClientErrorHealth, type ClientErrorHealth } from './clientErrorService';
 
 export type GroqHealth = {
   ok: boolean;
@@ -68,6 +69,18 @@ async function checkDb(): Promise<boolean> {
 }
 
 /** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */
+/** Errores nuevos de la app que se repiten, o null si la base no está conectada. */
+export async function checkClientErrors(): Promise<ClientErrorHealth | null> {
+  let db;
+  try {
+    db = await connectedDb();
+  } catch {
+    return null;
+  }
+  if (!db) return null;
+  return getClientErrorHealth();
+}
+
 export async function checkDbAudit(): Promise<PublicDbAudit | null> {
   if (auditCache && Date.now() - auditCache.at < AUDIT_CACHE_MS) return auditCache.value;
   let db;

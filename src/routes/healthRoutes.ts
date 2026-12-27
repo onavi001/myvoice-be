@@ -1,5 +1,5 @@
 import { Request, Response, Router } from 'express';
-import { checkDbAudit, checkHealth } from '../services/healthService';
+import { checkClientErrors, checkDbAudit, checkHealth } from '../services/healthService';
 import { sendError, sendSuccess } from '../utils/apiResponse';
 
 export { resetHealthCache } from '../services/healthService';
@@ -45,6 +45,30 @@ router.get('/db-audit', async (_req: Request, res: Response) => {
   } catch (error) {
     console.error('[health] DB audit error:', error);
     return sendError(res, 503, 'No se pudo auditar la base de datos');
+  }
+});
+
+/**
+ * @openapi
+ * /api/health/client-errors:
+ *   get:
+ *     tags: [App]
+ *     summary: Errores nuevos de la app que se repiten
+ *     description: 503 si un error aparecido en las últimas 24 h ya pasó 5 veces. Solo conteos; los mensajes se ven en Admin.
+ *     responses:
+ *       200:
+ *         description: "Sin errores nuevos repetidos: { ok, newRepeating, active24h, occurrences24h }"
+ *       503:
+ *         description: Hay errores nuevos que se repiten (o la base no está conectada)
+ */
+router.get('/client-errors', async (_req: Request, res: Response) => {
+  try {
+    const health = await checkClientErrors();
+    if (!health) return sendError(res, 503, 'Base de datos no conectada');
+    return sendSuccess(res, health.ok ? 200 : 503, health.ok ? 'OK' : 'Errores nuevos en la app', health);
+  } catch (error) {
+    console.error('[health] Client errors check error:', error);
+    return sendError(res, 503, 'No se pudieron revisar los errores de la app');
   }
 });
 
