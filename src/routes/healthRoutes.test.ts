@@ -1,0 +1,100 @@
+// Salud del servicio para el aviso automático: base de datos y modelos de Groq configurados.
+import express from 'express';
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../config')>()),
+  GROQ_API_KEY: 'test-key',
+}));
+
+const { default: healthRoutes, resetHealthCache } = await import('./healthRoutes');
+const { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } = await import('../services/groqService');
+
+let mongo: MongoMemoryServer;
+let server: Server;
+let baseUrl: string;
+const realFetch = globalThis.fetch;
+let groqModels: string[] | 'down' = [];
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+  const app = express();
+  app.use('/api/health', healthRoutes);
+  server = app.listen(0);
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  server.close();
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+beforeEach(() => {
+  resetHealthCache();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.groq.com/')) return realFetch(input, init);
+    if (groqModels === 'down') return new Response('error', { status: 500 });
+    return Response.json({ data: groqModels.map((id) => ({ id })) });
+  });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+const get = async () => {
+  const res = await realFetch(`${baseUrl}/api/health`);
+  return { status: res.status, body: await res.json() };
+};
+
+describe('GET /api/health', () => {
+  it('200 si la base responde y hay modelos de texto y de visión disponibles', async () => {
+    groqModels = [GROQ_TEXT_MODELS[1], ...GROQ_VISION_MODELS, 'otro/modelo'];
+    const { status, body } = await get();
+    expect(status).toBe(200);
+    expect(body.data).toMatchObject({ ok: true, db: true, groq: { ok: true } });
+    expect(body.data.groq.missing).toContain(GROQ_TEXT_MODELS[0]);
+  });
+
+  it('503 si Groq ya no ofrece ninguno de los modelos de texto (como en diciembre de 2026)', async () => {
+    groqModels = ['llama-retirado'];
+    const { status, body } = await get();
+    expect(status).toBe(503);
+    expect(body.data).toMatchObject({ ok: false, db: true, groq: { ok: false, text: 0 } });
+  });
+
+  it('503 si Groq no responde', async () => {
+    groqModels = 'down';
+    const { status, body } = await get();
+    expect(status).toBe(503);
+    expect(body.data.groq.ok).toBe(false);
+  });
+
+  it('guarda la consulta a Groq unos minutos: llamar seguido no la repite', async () => {
+    groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
+    await get();
+    await get();
+    const groqCalls = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.filter(([u]) => String(u).startsWith('https://api.groq.com/'));
+    expect(groqCalls).toHaveLength(1);
+  });
+
+  it('503 si la base de datos no está conectada', async () => {
+    groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
+    await mongoose.disconnect();
+    try {
+      const { status, body } = await get();
+      expect(status).toBe(503);
+      expect(body.data).toMatchObject({ ok: false, db: false });
+    } finally {
+      await mongoose.connect(mongo.getUri());
+    }
+  });
+});
