@@ -6,6 +6,7 @@ import AdminCoachRequest from '../models/AdminCoachRequest';
 import AiUsage from '../models/AiUsage';
 import AppFeedback from '../models/AppFeedback';
 import ChallengeEnrollment from '../models/ChallengeEnrollment';
+import ChatBotUsage from '../models/ChatBotUsage';
 import StarterGraduation from '../models/StarterGraduation';
 import CoachRequest from '../models/CoachRequest';
 import Day from '../models/Day';
@@ -43,6 +44,7 @@ beforeEach(async () => {
       AiUsage,
       AppFeedback,
       ChallengeEnrollment,
+      ChatBotUsage,
       CoachRequest,
       Day,
       Exercise,
@@ -100,6 +102,7 @@ describe('deleteAccountService', () => {
     await AiUsage.create({ userId: ana._id, month: '2026-12', counts: { chatbot: 2 } });
     await AppFeedback.create({ userId: ana._id, category: 'idea', message: 'Una idea para la app' });
     await ChallengeEnrollment.create({ userId: ana._id, startedAt: new Date() });
+    await ChatBotUsage.create({ userId: ana._id, windowStart: new Date(), count: 3 });
     await StarterGraduation.create({ userId: ana._id, starterRoutineId: new mongoose.Types.ObjectId(), mode: 'ai' });
     await CoachRequest.create({ userId: ana._id, coachId: coach._id, status: 'pending' });
     await AdminCoachRequest.create({ userId: ana._id, message: 'Quiero ser coach', status: 'pending' });
@@ -114,6 +117,7 @@ describe('deleteAccountService', () => {
     expect(await AiUsage.countDocuments({ userId: ana._id })).toBe(0);
     expect(await AppFeedback.countDocuments({ userId: ana._id })).toBe(0);
     expect(await ChallengeEnrollment.countDocuments({ userId: ana._id })).toBe(0);
+    expect(await ChatBotUsage.countDocuments({ userId: ana._id })).toBe(0);
     expect(await StarterGraduation.countDocuments({ userId: ana._id })).toBe(0);
     expect(await CoachRequest.countDocuments({ userId: ana._id })).toBe(0);
     expect(await AdminCoachRequest.countDocuments({ userId: ana._id })).toBe(0);
