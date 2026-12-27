@@ -11,6 +11,15 @@ vi.mock('../config', async (importOriginal) => ({
   GROQ_API_KEY: 'test-key',
 }));
 
+// connectDB real necesita MONGO_URI. Como él, espera la conexión que ya se está abriendo; abre la base en
+// memoria solo cuando el test lo pide.
+const waitForCurrentConnection = async () => {
+  if (mongoose.connection.readyState === 2) await mongoose.connection.asPromise();
+  return mongoose.connection.readyState === 1;
+};
+let connectImpl: () => Promise<boolean> = waitForCurrentConnection;
+vi.mock('../utils/mongodb', () => ({ connectDB: () => connectImpl() }));
+
 const { default: healthRoutes, resetHealthCache } = await import('./healthRoutes');
 const { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } = await import('../services/groqService');
 
@@ -96,6 +105,27 @@ describe('GET /api/health', () => {
       expect(status).toBe(200);
     } finally {
       await connecting;
+    }
+  });
+
+  it('si al arrancar la conexión ni siquiera empezó, la abre y espera en vez de dar un falso fallo', async () => {
+    groqModels = [...GROQ_TEXT_MODELS, ...GROQ_VISION_MODELS];
+    await mongoose.disconnect();
+    connectImpl = async () => {
+      await mongoose.connect(mongo.getUri());
+      return true;
+    };
+    try {
+      const { status, body } = await get();
+      expect(body.data.db).toBe(true);
+      expect(status).toBe(200);
+
+      await mongoose.disconnect();
+      const errors = await realFetch(`${baseUrl}/api/health/client-errors`);
+      expect(errors.status).toBe(200);
+    } finally {
+      connectImpl = waitForCurrentConnection;
+      if (mongoose.connection.readyState !== 1) await mongoose.connect(mongo.getUri());
     }
   });
 

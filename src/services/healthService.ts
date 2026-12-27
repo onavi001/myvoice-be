@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { GROQ_API_KEY } from '../config';
+import { connectDB } from '../utils/mongodb';
 import { runDbAudit, type DbAuditIssue } from './dbAuditService';
 import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS } from './groqService';
 import { getClientErrorHealth, type ClientErrorHealth } from './clientErrorService';
@@ -46,13 +47,11 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-const CONNECTING = 2;
-
-/** La conexión lista, o null. En un arranque en frío espera a que termine de abrirse. */
+/** La conexión lista, o null. En un arranque en frío la abre (o espera la que ya se está abriendo). */
 async function connectedDb() {
-  // En un arranque en frío de Vercel la conexión se abre al cargar el módulo y puede no haber terminado: se
-  // espera, como hacen las demás rutas (Mongoose deja sus consultas en cola hasta que conecta).
-  if (mongoose.connection.readyState === CONNECTING) await withTimeout(mongoose.connection.asPromise());
+  // En un arranque en frío de Vercel la conexión puede no haber empezado todavía (readyState 0) o estar a medias.
+  // connectDB comparte el intento en curso, o lo repite si el anterior falló.
+  if (mongoose.connection.readyState !== 1) await withTimeout(connectDB());
   const db = mongoose.connection.db;
   return mongoose.connection.readyState === 1 && db ? db : null;
 }
@@ -68,7 +67,6 @@ async function checkDb(): Promise<boolean> {
   }
 }
 
-/** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */
 /** Errores nuevos de la app que se repiten, o null si la base no está conectada. */
 export async function checkClientErrors(): Promise<ClientErrorHealth | null> {
   let db;
@@ -81,6 +79,7 @@ export async function checkClientErrors(): Promise<ClientErrorHealth | null> {
   return getClientErrorHealth();
 }
 
+/** Auditoría de la estructura de la base, guardada 6 horas (el aviso automático la pide una vez al día). */
 export async function checkDbAudit(): Promise<PublicDbAudit | null> {
   if (auditCache && Date.now() - auditCache.at < AUDIT_CACHE_MS) return auditCache.value;
   let db;
