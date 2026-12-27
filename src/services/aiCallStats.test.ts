@@ -11,7 +11,7 @@ vi.mock('../config', async (importOriginal) => ({
 
 import AiCallStat from '../models/AiCallStat';
 import { GROQ_TEXT_MODELS, GROQ_VISION_MODELS, requestGroqJson, requestGroqJsonWithVision } from './groqService';
-import { getAiHealth, getAiUsageReport } from './aiCallStatsService';
+import { getAiHealth, getAiQuotaHealth, getAiUsageReport } from './aiCallStatsService';
 
 let mongo: MongoMemoryServer;
 let answer: (model: string) => Response;
@@ -115,5 +115,45 @@ describe('contador de uso de la IA', () => {
     expect(report.days.map((d) => d.date)).toEqual([today(), day.toISOString().slice(0, 10)]);
     expect(report.days[1].requests.text).toEqual({ calls: 3, ok: 3, failed: 0 });
     expect(report.days[1].requests.vision).toEqual({ calls: 0, ok: 0, failed: 0 });
+  });
+});
+
+describe('aviso preventivo del cupo diario', () => {
+  const models = ['grande', 'pequeno', 'qwen'];
+  const quota = (remaining: number, limit = 100) =>
+    new Headers({ 'x-ratelimit-limit-requests': String(limit), 'x-ratelimit-remaining-requests': String(remaining) });
+
+  it('sin datos de cupo hoy no avisa', async () => {
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: true, usedPercent: null });
+  });
+
+  it('un modelo que no se usó hoy cuenta con su cupo completo', async () => {
+    const { recordModelCall } = await import('./aiCallStatsService');
+    // grande gastó 90 de 100; pequeño y qwen no se usaron: 90 de 300 = 30 %.
+    await recordModelCall('grande', 'ok', quota(10));
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: true, usedPercent: 30 });
+  });
+
+  it('avisa al llegar al 70 % del cupo de todos los modelos', async () => {
+    const { recordModelCall } = await import('./aiCallStatsService');
+    await recordModelCall('grande', 'rateLimited', quota(0));
+    await recordModelCall('pequeno', 'ok', quota(31));
+    // 100 + 69 de 300 = 56 %.
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: true, usedPercent: 56 });
+    await recordModelCall('qwen', 'ok', quota(59));
+    // 100 + 69 + 41 = 210 de 300 = 70 %.
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: false, usedPercent: 70 });
+  });
+
+  it('con el plan de pago (cupo grande) el porcentaje es mínimo', async () => {
+    const { recordModelCall } = await import('./aiCallStatsService');
+    await recordModelCall('grande', 'ok', quota(499_000, 500_000));
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: true, usedPercent: 0 });
+  });
+
+  it('los modelos que ya no están configurados no cuentan', async () => {
+    const { recordModelCall } = await import('./aiCallStatsService');
+    await recordModelCall('viejo', 'rateLimited', quota(0));
+    expect(await getAiQuotaHealth(models)).toEqual({ ok: true, usedPercent: null });
   });
 });

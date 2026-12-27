@@ -120,3 +120,37 @@ export async function getAiHealth(now = Date.now()): Promise<AiHealth> {
   const alarming = unanswered >= AI_ALERT_MIN_UNANSWERED && unanswered >= requests * AI_ALERT_UNANSWERED_RATIO;
   return { ok: !alarming, requests, unanswered };
 }
+
+/** El aviso preventivo salta al gastar esta parte del cupo diario de todos los modelos. */
+export const AI_QUOTA_ALERT_RATIO = 0.7;
+
+export type AiQuotaHealth = { ok: boolean; usedPercent: number | null };
+
+/**
+ * Parte gastada hoy (UTC) del cupo diario de los modelos configurados, según lo último que dijo Groq de cada uno.
+ * Un modelo sin datos hoy no se usó: cuenta con su cupo completo (el mayor que Groq informó hoy, porque todos los
+ * modelos de un mismo plan tienen el mismo). Sin ningún dato de cupo hoy, `usedPercent` es null.
+ */
+export async function getAiQuotaHealth(models: string[], now = Date.now()): Promise<AiQuotaHealth> {
+  const configured = [...new Set(models)];
+  const docs = await AiCallStat.find(
+    { day: utcDay(now), scope: 'model', name: { $in: configured } },
+    { name: 1, limitRequests: 1, remainingRequests: 1 }
+  ).lean();
+  const known = new Map<string, { limit: number; remaining: number }>();
+  for (const doc of docs) {
+    if (doc.limitRequests === undefined || doc.remainingRequests === undefined || doc.limitRequests <= 0) continue;
+    known.set(doc.name, { limit: doc.limitRequests, remaining: Math.min(doc.remainingRequests, doc.limitRequests) });
+  }
+  if (known.size === 0) return { ok: true, usedPercent: null };
+  const fullLimit = Math.max(...[...known.values()].map((quota) => quota.limit));
+  let limit = 0;
+  let remaining = 0;
+  for (const model of configured) {
+    const quota = known.get(model) ?? { limit: fullLimit, remaining: fullLimit };
+    limit += quota.limit;
+    remaining += quota.remaining;
+  }
+  const used = (limit - remaining) / limit;
+  return { ok: used < AI_QUOTA_ALERT_RATIO, usedPercent: Math.round(used * 100) };
+}
